@@ -165,9 +165,14 @@ export default function ImportDocxPage() {
     setParsedAssets(prev => prev.filter((_, i) => i !== indexToRemove));
   };
 
-  const updateAsset = (index: number, field: string, value: string) => {
+  const updateAsset = (index: number, field: string, value: any) => {
     const updated = [...parsedAssets];
-    updated[index][field] = value;
+    if (field === 'quantity') {
+      const parsedVal = parseInt(value, 10);
+      updated[index][field] = isNaN(parsedVal) ? '' : parsedVal;
+    } else {
+      updated[index][field] = value;
+    }
     setParsedAssets(updated);
   };
 
@@ -193,7 +198,7 @@ export default function ImportDocxPage() {
 
     const payload = parsedAssets.map(assetGroup => ({
       name: assetGroup.name,
-      quantity: assetGroup.quantity,
+      quantity: typeof assetGroup.quantity === 'number' ? assetGroup.quantity : (parseInt(assetGroup.quantity, 10) || 1),
       condition: assetGroup.condition,
       serialNumber: assetGroup.serialNumber,
       custodianName: assetGroup.custodianName,
