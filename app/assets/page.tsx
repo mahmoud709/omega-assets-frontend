@@ -1,12 +1,12 @@
 'use client';
 
 import { useProtectedRoute } from '@/app/hooks/useProtected';
-import { useAssets, useDeleteAsset, useCategories, useProjects } from '@/app/hooks/useApi';
+import { useAssets, useDeleteAsset, useCategories, useProjects, useTransferCustody, useAllEmployees } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading, Error } from '@/app/components';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, Suspense } from 'react';
-import { Eye, Trash2, Plus, FileSpreadsheet, Printer, ArrowDownToLine, ArrowUpFromLine, Edit } from 'lucide-react';
+import { useState, useEffect, Suspense } from 'react';
+import { Eye, Trash2, Plus, FileSpreadsheet, Printer, ArrowDownToLine, ArrowUpFromLine, Edit, UserPlus, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 function AssetsContent() {
@@ -20,6 +20,16 @@ function AssetsContent() {
   const [selectedCondition, setSelectedCondition] = useState('');
   const [selectedAssignment, setSelectedAssignment] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const transferCustody = useTransferCustody();
+  const [assigningAsset, setAssigningAsset] = useState<any>(null);
+  const [toProjectId, setToProjectId] = useState('');
+  const [toUserName, setToUserName] = useState('');
+  const [transferNotes, setTransferNotes] = useState('');
+  const [transferQuantity, setTransferQuantity] = useState('1');
+
+  const { data: employeesData } = useAllEmployees(toProjectId || undefined);
+  const employees = employeesData?.data || [];
 
   const { data: projectsData } = useProjects(1, 100);
   const { data: assetsData, isLoading, error } = useAssets(
@@ -35,6 +45,17 @@ function AssetsContent() {
   );
   const { data: categoriesData } = useCategories(selectedProjectId || undefined);
   const deleteAsset = useDeleteAsset();
+
+  useEffect(() => {
+    if (assigningAsset?.projectId?._id) {
+      setToProjectId(assigningAsset.projectId._id);
+    } else {
+      setToProjectId('');
+    }
+    setToUserName('');
+    setTransferNotes('');
+    setTransferQuantity(assigningAsset ? String(assigningAsset.quantity || 1) : '1');
+  }, [assigningAsset]);
 
   if (authLoading || isLoading) return <Loading />;
   if (error) return <Error message="Failed to load assets" />;
@@ -217,6 +238,7 @@ function AssetsContent() {
                       <TableCell header>الاسم</TableCell>
                       <TableCell header>الرصيد</TableCell>
                       <TableCell header>الحالة</TableCell>
+                      <TableCell header>العهدة الحالية</TableCell>
                       <TableCell header>الملاحظات</TableCell>
                       <TableCell header className="print:hidden">الإجراءات</TableCell>
                     </TableRow>
@@ -259,11 +281,23 @@ function AssetsContent() {
                             {asset.condition === 'good' ? 'جيد' : asset.condition === 'excellent' ? 'ممتاز' : asset.condition === 'bad' ? 'سيء' : asset.condition === 'needs_repair' ? 'يحتاج صيانة' : 'تالف / خردة'}
                           </span>
                         </TableCell>
+                        <TableCell className="font-bold text-slate-800">
+                          {asset.currentCustodianId?.fullName || asset.custodianName || 'في المخزن'}
+                        </TableCell>
                         <TableCell className="font-medium text-slate-600">
                           {asset.notes || '-'}
                         </TableCell>
                         <TableCell className="print:hidden">
                           <div className="flex gap-2">
+                            <Button
+                              variant="secondary"
+                              className="flex items-center gap-1 font-semibold text-green-700 hover:bg-green-50 border-green-200"
+                              onClick={() => setAssigningAsset(asset)}
+                              title="تسليم عهدة لموظف"
+                            >
+                              <UserPlus className="w-4 h-4" />
+                              تسليم
+                            </Button>
                             <Link href={`/assets/${asset._id}`}>
                               <Button variant="secondary" className="flex items-center gap-1 font-semibold">
                                 <Eye className="w-4 h-4" />
@@ -321,6 +355,119 @@ function AssetsContent() {
             )}
           </CardBody>
         </Card>
+
+        {/* Assign Custody Modal */}
+        {assigningAsset && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" dir="rtl">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+              <div className="flex items-center justify-between p-6 border-b border-slate-100">
+                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
+                  <UserPlus className="w-6 h-6 text-blue-600" />
+                  تسليم عهدة: {assigningAsset.name}
+                </h3>
+                <button onClick={() => setAssigningAsset(null)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <form 
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await transferCustody.mutateAsync({
+                      assetId: assigningAsset._id,
+                      toProjectId: toProjectId || undefined,
+                      toUserName,
+                      notes: transferNotes || 'إسناد عهدة من سجل الأصول',
+                      transferQuantity: assigningAsset.quantity > 1 ? parseInt(transferQuantity, 10) : undefined,
+                    });
+                    setAssigningAsset(null);
+                  } catch (error) {
+                    alert('فشلت عملية الإسناد');
+                  }
+                }} 
+                className="p-6 space-y-4 text-right"
+              >
+                {assigningAsset.quantity > 1 && (
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      الكمية المراد تسليمها (الرصيد الكلي المتاح: {assigningAsset.quantity})
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max={assigningAsset.quantity}
+                      value={transferQuantity}
+                      onChange={(e) => {
+                        const val = Math.min(assigningAsset.quantity, Math.max(1, parseInt(e.target.value) || 1));
+                        setTransferQuantity(String(val));
+                      }}
+                      required
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-center focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    نقل إلى مشروع (اختياري)
+                  </label>
+                  <select
+                    value={toProjectId}
+                    onChange={(e) => {
+                      setToProjectId(e.target.value);
+                      setToUserName('');
+                    }}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-right bg-white focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
+                  >
+                    <option value="">نفس المشروع الحالي</option>
+                    {projects.map((proj: any) => (
+                      <option key={proj._id} value={proj._id}>{proj.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    اسم الموظف المستلم
+                  </label>
+                  <select
+                    value={toUserName}
+                    onChange={(e) => setToUserName(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-right bg-white focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
+                  >
+                    <option value="">-- اختر الموظف المستلم --</option>
+                    <option value="المخزن">إرجاع إلى المخزن</option>
+                    {employees.map((emp: any) => (
+                      <option key={emp._id} value={emp.name}>
+                        {emp.name} {emp.isOffice ? '(مكتب/جهة)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    سبب التسليم / ملاحظات
+                  </label>
+                  <textarea
+                    value={transferNotes}
+                    onChange={(e) => setTransferNotes(e.target.value)}
+                    placeholder="ملاحظات حول تسليم العهدة..."
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-medium text-slate-800 text-right"
+                    rows={3}
+                  />
+                </div>
+                
+                <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+                  <Button type="button" variant="secondary" onClick={() => setAssigningAsset(null)}>
+                    إلغاء
+                  </Button>
+                  <Button type="submit" variant="success" disabled={transferCustody.isPending}>
+                    {transferCustody.isPending ? 'جاري الإسناد...' : 'تأكيد التسليم'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

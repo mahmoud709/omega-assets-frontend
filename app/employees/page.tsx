@@ -1,7 +1,7 @@
 'use client';
 
 import { useProtectedRoute } from '@/app/hooks/useProtected';
-import { useEmployees, useAllEmployees, useCreateEmployee, useUpdateEmployee, useProjects } from '@/app/hooks/useApi';
+import { useEmployees, useAllEmployees, useCreateEmployee, useUpdateEmployee, useProjects, useDeleteEmployee, useAssets } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading } from '@/app/components';
 import { useState, useEffect } from 'react';
 import { Plus, Users, Trash2, Pencil, X } from 'lucide-react';
@@ -36,8 +36,41 @@ export default function EmployeesPage() {
 
   const createEmployee = useCreateEmployee();
   const updateEmployee = useUpdateEmployee();
+  const deleteEmployee = useDeleteEmployee();
 
   const [editingEmployee, setEditingEmployee] = useState<any>(null);
+  const [deletingEmployee, setDeletingEmployee] = useState<any>(null);
+  const [reassignments, setReassignments] = useState<Record<string, string>>({});
+
+  console.log('DEBUG EMPLOYEES:', {
+    allEmployeesLength: allEmployees.length,
+    allEmployeesNames: allEmployees.map((e: any) => e.name),
+    deletingEmployeeName: deletingEmployee?.name,
+    deletingEmployeeId: deletingEmployee?._id,
+    filterProjectId,
+    userSiteId: user?.siteId,
+    userRole: user?.role
+  });
+
+  useEffect(() => {
+    if (deletingEmployee) {
+      setReassignments({});
+    }
+  }, [deletingEmployee]);
+
+  const { data: deletingEmployeeAssetsData, isLoading: deletingEmployeeAssetsLoading } = useAssets(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    deletingEmployee?._id,
+    undefined,
+    1,
+    100,
+    !!deletingEmployee
+  );
+  const deletingEmployeeAssets = deletingEmployeeAssetsData?.data || [];
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -329,6 +362,14 @@ export default function EmployeesPage() {
                           >
                             <Pencil className="w-4 h-4" />
                           </Button>
+                          <Button 
+                            variant="danger" 
+                            className="text-sm py-1.5 px-2 bg-red-50 text-red-600 hover:bg-red-100 border-none"
+                            onClick={() => setDeletingEmployee(emp)}
+                            title="حذف الموظف"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -484,6 +525,143 @@ export default function EmployeesPage() {
             </div>
           </div>
         )}
+
+        {/* Delete Employee Confirmation Modal */}
+        {deletingEmployee && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" dir="rtl">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden">
+              <div className="flex items-center justify-between p-6 border-b border-slate-100">
+                <h3 className="text-xl font-black text-red-600 flex items-center gap-2">
+                  <Trash2 className="w-6 h-6" />
+                  تأكيد حذف الموظف
+                </h3>
+                <button onClick={() => setDeletingEmployee(null)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              
+              <div className="p-6 space-y-5 text-right">
+                <p className="text-slate-800 font-bold text-lg">
+                  هل أنت متأكد من رغبتك في حذف الموظف <span className="text-red-600">{deletingEmployee.name}</span>؟
+                </p>
+                
+                <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm font-bold leading-relaxed">
+                  يرجى تحديد جهة نقل العهد الحالية للموظف (سواء لموظف آخر أو إرجاعها للمخزن) قبل إتمام عملية الحذف.
+                </div>
+
+                {deletingEmployeeAssets.length > 0 && (
+                  <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl space-y-2">
+                    <label className="block text-sm font-bold text-blue-900">
+                      نقل كافة العهد إلى مستلم بديل (دفعة واحدة):
+                    </label>
+                    <select
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const updated: Record<string, string> = {};
+                        deletingEmployeeAssets.forEach((asset: any) => {
+                          updated[asset._id] = val;
+                        });
+                        setReassignments(updated);
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold bg-white text-slate-800"
+                    >
+                      <option value="">-- اختر مستلم بديل لكافة العهد --</option>
+                      <option value="stock">إرجاع كافة العهد إلى المخزن</option>
+                      {allEmployees
+                        .filter((emp: any) => emp._id !== deletingEmployee?._id)
+                        .map((emp: any) => (
+                          <option key={emp._id} value={emp._id}>
+                            {emp.name} {emp.projectId?.name ? `(${emp.projectId.name})` : ''}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="mt-4">
+                  <h4 className="text-md font-bold text-slate-700 mb-3">العهد الحالية للموظف وتحديد المستلم الجديد:</h4>
+                  {deletingEmployeeAssetsLoading ? (
+                    <div className="flex justify-center py-6">
+                      <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  ) : deletingEmployeeAssets.length > 0 ? (
+                    <div className="max-h-80 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-200 bg-slate-50">
+                      {deletingEmployeeAssets.map((asset: any) => (
+                        <div key={asset._id} className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-sm">
+                          <div className="text-right">
+                            <span className="font-bold text-slate-800 block text-base">{asset.name}</span>
+                            <span className="text-xs font-mono text-slate-500">ID: {asset.systemId}</span>
+                            <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded text-xs font-bold inline-block mt-1">
+                              {asset.projectId?.name || 'غير معروف'}
+                            </span>
+                          </div>
+                          
+                          <div className="flex flex-col gap-1 w-full sm:w-auto">
+                            <label className="text-xs font-bold text-slate-500">المستلم الجديد:</label>
+                            <select
+                              value={reassignments[asset._id] || ''}
+                              onChange={(e) => {
+                                setReassignments({
+                                  ...reassignments,
+                                  [asset._id]: e.target.value
+                                });
+                              }}
+                              className="px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white text-slate-800 font-bold focus:ring-2 focus:ring-blue-500 w-full sm:w-64"
+                            >
+                              <option value="">إرجاع للمخزن (المستودع)</option>
+                              {allEmployees
+                                .filter((emp: any) => emp._id !== deletingEmployee?._id)
+                                .map((emp: any) => (
+                                  <option key={emp._id} value={emp._id}>
+                                    {emp.name} {emp.projectId?.name ? `(${emp.projectId.name})` : ''}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500 bg-slate-50 p-6 rounded-xl text-center font-bold">
+                      لا توجد أي عهد مسجلة باسم هذا الموظف حالياً.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <Button type="button" variant="secondary" onClick={() => setDeletingEmployee(null)} className="font-bold">
+                  إلغاء
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="danger" 
+                  disabled={deleteEmployee.isPending}
+                  onClick={async () => {
+                    try {
+                      const reassignmentArray = Object.entries(reassignments).map(([assetId, toEmployeeId]) => ({
+                        assetId,
+                        toEmployeeId,
+                      }));
+                      await deleteEmployee.mutateAsync({
+                        id: deletingEmployee._id,
+                        reassignments: reassignmentArray,
+                      });
+                      setDeletingEmployee(null);
+                    } catch (error) {
+                      console.error('Failed to delete employee:', error);
+                      alert('حدث خطأ أثناء حذف الموظف');
+                    }
+                  }}
+                  className="font-bold flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white"
+                >
+                  {deleteEmployee.isPending ? 'جاري الحفظ والحذف...' : 'تأكيد الحذف والتحويل'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
 
       </div>
     </div>

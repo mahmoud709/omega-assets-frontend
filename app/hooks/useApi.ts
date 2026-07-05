@@ -12,7 +12,8 @@ export const useAssets = (
   custodianId?: string,
   ids?: string[],
   page = 1,
-  limit = 20
+  limit = 20,
+  enabled = true
 ) => {
   return useQuery({
     queryKey: ['assets', projectId, categoryId, search, condition, assignment, custodianId, ids?.join(','), page, limit],
@@ -31,6 +32,7 @@ export const useAssets = (
       return response.data;
     },
     placeholderData: keepPreviousData,
+    enabled,
   });
 };
 
@@ -399,6 +401,20 @@ export const useCreateEmployee = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
+    },
+  });
+};
+
+export const useDeleteEmployee = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reassignments }: { id: string; reassignments?: any[] }) => {
+      const response = await api.delete(`/employees/${id}`, { data: { reassignments } });
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
+      queryClient.invalidateQueries({ queryKey: ['all-employees'] });
     },
   });
 };
