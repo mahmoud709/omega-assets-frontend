@@ -251,6 +251,22 @@ export const useUpdateMaintenanceStatus = () => {
   });
 };
 
+export const useDeleteMaintenanceTask = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await api.delete(`/maintenance/${id}`);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['maintenance'] });
+      queryClient.invalidateQueries({ queryKey: ['asset'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+    },
+  });
+};
+
+
 export const useDueMaintenance = () => {
   return useQuery({
     queryKey: ['maintenance-due'],

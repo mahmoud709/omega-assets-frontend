@@ -1,9 +1,9 @@
 'use client';
 
 import { useRequireRole } from '@/app/hooks/useProtected';
-import { useMaintenanceTasks, useUpdateMaintenanceStatus } from '@/app/hooks/useApi';
+import { useMaintenanceTasks, useUpdateMaintenanceStatus, useDeleteMaintenanceTask } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Loading } from '@/app/components';
-import { CheckCircle, AlertTriangle, Clock, Hammer, XCircle } from 'lucide-react';
+import { CheckCircle, AlertTriangle, Clock, Hammer, XCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -13,6 +13,7 @@ export default function MaintenancePage() {
   const [filter, setFilter] = useState('');
   const { data: tasksData, isLoading: tasksLoading } = useMaintenanceTasks(undefined, filter);
   const updateStatus = useUpdateMaintenanceStatus();
+  const deleteStatus = useDeleteMaintenanceTask();
 
   const handleUpdateStatus = async (id: string, newStatus: string) => {
     try {
@@ -28,6 +29,15 @@ export default function MaintenancePage() {
       await updateStatus.mutateAsync({ id, data });
     } catch (error) {
       alert('حدث خطأ أثناء تحديث الحالة');
+    }
+  };
+
+  const handleDeleteTask = async (id: string) => {
+    if (!confirm('هل أنت متأكد من رغبتك في حذف طلب الصيانة هذا نهائياً من النظام؟')) return;
+    try {
+      await deleteStatus.mutateAsync(id);
+    } catch (error) {
+      alert('حدث خطأ أثناء حذف طلب الصيانة');
     }
   };
 
@@ -86,7 +96,16 @@ export default function MaintenancePage() {
                       </Link>
                       <p className="text-sm font-mono text-gray-500 mt-1">{task.assetId?.systemId}</p>
                     </div>
-                    {getStatusBadge(task.status)}
+                    <div className="flex items-center gap-2">
+                      {getStatusBadge(task.status)}
+                      <button
+                        onClick={() => handleDeleteTask(task._id)}
+                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors border border-transparent hover:border-red-100 shadow-sm"
+                        title="حذف البلاغ"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardBody className="space-y-4">
