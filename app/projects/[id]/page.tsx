@@ -53,10 +53,24 @@ export default function ProjectDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardBody className="px-8 pb-8 space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-right" dir="rtl">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-right" dir="rtl">
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
                     <p className="text-sm text-slate-500 mb-1">الموقع</p>
                     <p className="text-xl font-bold text-slate-900">{project.location}</p>
+                  </div>
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                    <p className="text-sm text-slate-500 mb-1">المدير المسؤول / أمين المخزن</p>
+                    {project.team && project.team.length > 0 ? (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {project.team.map((u: any, idx: number) => (
+                          <span key={idx} className="bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-lg text-xs font-bold">
+                            {u.fullName} ({u.role === 'site_manager' ? 'مدير موقع' : 'أمين مخزن'})
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-slate-400 font-medium mt-1 text-sm">لم يعين أحد بعد</p>
+                    )}
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
                     <p className="text-sm text-slate-500 mb-1">الحالة</p>

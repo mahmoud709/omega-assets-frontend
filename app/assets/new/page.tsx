@@ -22,7 +22,7 @@ export default function NewAssetPage() {
 
   // Dynamic array of assets to be created
   const [assetsList, setAssetsList] = useState([
-    { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '' }
+    { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '', image: '' }
   ]);
 
   const bulkCreateAssets = useBulkCreateAssets();
@@ -51,7 +51,7 @@ export default function NewAssetPage() {
   const addAssetRow = () => {
     setAssetsList([
       ...assetsList,
-      { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '' }
+      { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '', image: '' }
     ]);
   };
 
@@ -300,9 +300,11 @@ export default function NewAssetPage() {
                           disabled={!selectedProjectId}
                           className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm disabled:opacity-100 disabled:text-slate-900 disabled:bg-slate-100"
                         >
-                          <option value="">بدون مسئول</option>
+                          <option value="">عهدة المشروع (المخزن)</option>
                           {employees.map((emp: any) => (
-                            <option key={emp._id} value={emp.name} className="text-slate-900">{emp.name}</option>
+                            <option key={emp._id} value={emp.name} className="text-slate-900">
+                              {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
+                            </option>
                           ))}
                         </select>
                       </div>
@@ -349,8 +351,56 @@ export default function NewAssetPage() {
                         />
                       </div>
 
+                      {/* Image Upload */}
+                      <div className="space-y-2 lg:col-span-1">
+                        <label className="block text-sm font-semibold text-slate-700">
+                          صورة العهدة (اختياري)
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            id={`image-upload-${index}`}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                try {
+                                  const { compressImage } = await import('@/app/lib/imageCompressor');
+                                  const compressed = await compressImage(file);
+                                  handleAssetChange(index, 'image', compressed);
+                                } catch (err) {
+                                  alert('فشل ضغط الصورة');
+                                }
+                              }
+                            }}
+                          />
+                          {asset.image ? (
+                            <div className="relative flex items-center gap-2 w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl">
+                              <img src={asset.image} alt="Preview" className="w-10 h-10 object-cover rounded-lg border border-slate-300" />
+                              <span className="text-xs text-green-600 font-bold truncate flex-1">تم رفع الصورة</span>
+                              <button
+                                type="button"
+                                onClick={() => handleAssetChange(index, 'image', '')}
+                                className="text-slate-400 hover:text-red-500 p-1"
+                                title="حذف الصورة"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <label
+                              htmlFor={`image-upload-${index}`}
+                              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 border border-slate-300 text-slate-700 font-bold rounded-xl cursor-pointer hover:bg-slate-200 hover:text-blue-600 transition-all text-center text-sm shadow-sm"
+                            >
+                              <span>اختر صورة</span>
+                            </label>
+                          )}
+                        </div>
+                      </div>
+
                       {/* Notes */}
-                      <div className="space-y-2 lg:col-span-3">
+                      <div className="space-y-2 lg:col-span-2">
                         <label className="block text-sm font-semibold text-slate-700">
                           الملاحظات (اختياري)
                         </label>

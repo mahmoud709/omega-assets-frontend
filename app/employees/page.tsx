@@ -201,14 +201,14 @@ export default function EmployeesPage() {
                     <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end p-4 bg-slate-50 rounded-xl border border-slate-200">
                       <div className={emp.isOffice ? "md:col-span-12" : "md:col-span-5"}>
                         <label className="block text-sm font-bold text-slate-700 mb-1">
-                          {emp.isOffice ? 'اسم المكتب / الكيان *' : 'اسم الموظف / الجهة (مثل: المكتب الفني) *'}
+                          {emp.isOffice ? 'اسم المكتب / المخزن / الكيان *' : 'اسم الموظف / أمين المخزن *'}
                         </label>
                         <input
                           type="text"
                           value={emp.name}
                           onChange={(e) => handleEmployeeChange(index, 'name', e.target.value)}
                           className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-slate-900 font-bold"
-                          placeholder={emp.isOffice ? "مثال: المكتب الفني، مخزن المشروع..." : "مثال: أحمد محمود"}
+                          placeholder={emp.isOffice ? "مثال: المكتب الفني، مخزن المشروع، مخزن قطع الغيار..." : "مثال: أحمد محمود"}
                           required
                         />
                       </div>
@@ -241,7 +241,7 @@ export default function EmployeesPage() {
                           className="w-4 h-4 text-blue-600 rounded border-slate-300"
                         />
                         <label htmlFor={`isOffice-${index}`} className="text-sm font-bold text-slate-700">
-                          هذا كيان / مكتب (يحتوي على عدة أشخاص يوقعون على العهدة)
+                          هذا كيان / مكتب / مخزن (يحتوي على عهدة مشتركة أو أمين مخزن)
                         </label>
                       </div>
 
@@ -249,7 +249,7 @@ export default function EmployeesPage() {
                       {emp.isOffice && (
                         <div className="md:col-span-12 bg-white p-4 rounded-lg border border-slate-200 mt-2 shadow-sm">
                           <div className="flex justify-between items-center mb-3">
-                            <label className="block text-sm font-bold text-slate-700">اختر الأشخاص الذين سيوقعون على العهدة:</label>
+                            <label className="block text-sm font-bold text-slate-700">الأشخاص المخولين بالتوقيع / أمناء المخزن:</label>
                             <input
                               type="text"
                               value={emp.memberSearch || ''}
@@ -421,7 +421,9 @@ export default function EmployeesPage() {
               </div>
               <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
                 <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">اسم الموظف *</label>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    {editingEmployee.isOffice ? 'اسم المكتب / المخزن / الكيان *' : 'اسم الموظف / أمين المخزن *'}
+                  </label>
                   <input
                     type="text"
                     required
@@ -473,14 +475,14 @@ export default function EmployeesPage() {
                     className="w-4 h-4 text-blue-600 rounded border-slate-300"
                   />
                   <label htmlFor="edit-isOffice" className="text-sm font-bold text-slate-700">
-                    هذا كيان / مكتب (يحتوي على عدة أشخاص)
+                    هذا كيان / مكتب / مخزن (يحتوي على عهدة مشتركة أو أمين مخزن)
                   </label>
                 </div>
 
                 {editingEmployee.isOffice && (
                   <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 mt-2 shadow-sm">
                     <div className="flex justify-between items-center mb-3">
-                      <label className="block text-sm font-bold text-slate-700">الأشخاص المخولين بالتوقيع:</label>
+                      <label className="block text-sm font-bold text-slate-700">الأشخاص المخولين بالتوقيع / أمناء المخزن:</label>
                       <input
                         type="text"
                         value={editingEmployee.memberSearch || ''}

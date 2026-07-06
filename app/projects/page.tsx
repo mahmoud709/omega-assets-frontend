@@ -43,6 +43,7 @@ export default function ProjectsPage() {
                     <TableRow className="text-right" dir="rtl">
                       <TableCell header>الاسم</TableCell>
                       <TableCell header>الموقع</TableCell>
+                      <TableCell header>المدير المسؤول / أمين المخزن</TableCell>
                       <TableCell header>الوصف</TableCell>
                       <TableCell header>الحالة</TableCell>
                       <TableCell header>الإجراءات</TableCell>
@@ -53,6 +54,19 @@ export default function ProjectsPage() {
                       <TableRow key={project._id} className="text-right" dir="rtl">
                         <TableCell className="font-bold text-slate-900">{project.name}</TableCell>
                         <TableCell className="font-semibold text-slate-800">{project.location}</TableCell>
+                        <TableCell className="font-medium text-slate-900">
+                          {project.team && project.team.length > 0 ? (
+                            <div className="flex flex-wrap gap-1 justify-start">
+                              {project.team.map((u: any, idx: number) => (
+                                <span key={idx} className="bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-lg text-xs font-bold">
+                                  {u.fullName} ({u.role === 'site_manager' ? 'مدير موقع' : 'أمين مخزن'})
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 font-medium text-sm">لم يعين أحد بعد</span>
+                          )}
+                        </TableCell>
                         <TableCell className="font-medium text-slate-700">{project.description || 'غير متوفر'}</TableCell>
                         <TableCell>
                           <span

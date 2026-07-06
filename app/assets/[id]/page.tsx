@@ -133,6 +133,15 @@ export default function AssetDetailPage() {
                   <CardTitle>{asset.name}</CardTitle>
                 </CardHeader>
                 <CardBody className="space-y-4 text-right">
+                  {asset.image && (
+                    <div className="mb-6 flex justify-center lg:justify-start">
+                      <img 
+                        src={asset.image} 
+                        alt={asset.name} 
+                        className="max-h-64 rounded-2xl object-cover border border-slate-200 shadow-md"
+                      />
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="text-sm text-slate-500 font-medium mb-1">المشروع الحالي</p>
@@ -183,7 +192,7 @@ export default function AssetDetailPage() {
                     <div>
                       <p className="text-sm text-slate-500 font-medium mb-1">العهدة الحالية (المسؤول)</p>
                       <div className="text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                        <span>{asset.currentCustodianId?.fullName || asset.custodianName || 'في المخزن'}</span>
+                        <span>{asset.currentCustodianId?.fullName || asset.custodianName || 'عهدة المشروع (المخزن)'}</span>
                         {asset.custodianName && employees.find((emp: any) => emp.name === asset.custodianName)?.department && (
                           <span className="text-sm text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-medium">
                             {employees.find((emp: any) => emp.name === asset.custodianName).department}
@@ -236,8 +245,8 @@ export default function AssetDetailPage() {
                         {history.map((log: any) => (
                           <TableRow key={log._id} className="text-right" >
                             <TableCell className="font-bold text-blue-700">{log.toProjectId?.name || '-'}</TableCell>
-                            <TableCell>{log.fromUserId?.fullName || log.fromUserName || 'المخزن'}</TableCell>
-                            <TableCell>{log.toUserId?.fullName || log.toUserName || 'المخزن'}</TableCell>
+                            <TableCell>{log.fromUserId?.fullName || log.fromUserName || 'عهدة المشروع (المخزن)'}</TableCell>
+                            <TableCell>{log.toUserId?.fullName || log.toUserName || 'عهدة المشروع (المخزن)'}</TableCell>
                             <TableCell>
                               {new Date(log.transferredAt).toLocaleDateString('ar-EG')}
                             </TableCell>
@@ -338,10 +347,10 @@ export default function AssetDetailPage() {
                             onChange={(e) => setToUserName(e.target.value)}
                             className="w-full px-3 py-2 border border-gray-300 rounded text-right bg-white focus:ring-2 focus:ring-blue-500"
                           >
-                            <option value="">إرجاع إلى المخزن</option>
+                            <option value="">عهدة المشروع (المخزن)</option>
                             {employees.map((emp: any) => (
                               <option key={emp._id} value={emp.name}>
-                                {emp.name} {emp.isOffice ? '(مكتب/جهة)' : ''}
+                                {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
                               </option>
                             ))}
                           </select>

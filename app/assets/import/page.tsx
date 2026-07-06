@@ -430,7 +430,9 @@ export default function ImportDocxPage() {
                               >
                                 <option value="">بدون مسؤول عهدة (في المخزن)</option>
                                 {employees.map((emp: any) => (
-                                  <option key={emp._id} value={emp.name}>{emp.name}</option>
+                                  <option key={emp._id} value={emp.name}>
+                                    {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
+                                  </option>
                                 ))}
                               </select>
                             </td>

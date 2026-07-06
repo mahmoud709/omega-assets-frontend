@@ -77,7 +77,7 @@ function AssetsContent() {
       'تاريخ الشراء': a.purchaseDate ? new Date(a.purchaseDate).toLocaleDateString('ar-EG') : '-',
       'تكلفة الشراء': a.purchaseCost || '-',
       'المورد': a.vendor || '-',
-      'العهدة الحالية (المسؤول)': a.currentCustodianId?.fullName || a.custodianName || 'في المخزن',
+      'العهدة الحالية (المسؤول)': a.currentCustodianId?.fullName || a.custodianName || 'عهدة المشروع (المخزن)',
       'الرصيد': a.quantity || 1,
       'الملاحظات': a.notes || a.specifications?.['ملاحظات'] || '-',
     }));
@@ -282,7 +282,7 @@ function AssetsContent() {
                           </span>
                         </TableCell>
                         <TableCell className="font-bold text-slate-800">
-                          {asset.currentCustodianId?.fullName || asset.custodianName || 'في المخزن'}
+                          {asset.currentCustodianId?.fullName || asset.custodianName || 'عهدة المشروع (المخزن)'}
                         </TableCell>
                         <TableCell className="font-medium text-slate-600">
                           {asset.notes || '-'}
@@ -435,10 +435,10 @@ function AssetsContent() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-right bg-white focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
                   >
                     <option value="">-- اختر الموظف المستلم --</option>
-                    <option value="المخزن">إرجاع إلى المخزن</option>
+                    <option value="المخزن">إرجاع إلى عهدة المشروع (المخزن)</option>
                     {employees.map((emp: any) => (
                       <option key={emp._id} value={emp.name}>
-                        {emp.name} {emp.isOffice ? '(مكتب/جهة)' : ''}
+                        {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
                       </option>
                     ))}
                   </select>
