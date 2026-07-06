@@ -15,11 +15,46 @@ function AssetsContent() {
   const router = useRouter();
   const [page, setPage] = useState(parseInt(searchParams.get('page') || '1'));
   const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [selectedCategoryId, setSelectedCategoryId] = useState('');
-  const [selectedProjectId, setSelectedProjectId] = useState('');
-  const [selectedCondition, setSelectedCondition] = useState('');
-  const [selectedAssignment, setSelectedAssignment] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState(searchParams.get('category') || '');
+  const [selectedProjectId, setSelectedProjectId] = useState(searchParams.get('project') || '');
+  const [selectedCondition, setSelectedCondition] = useState(searchParams.get('condition') || '');
+  const [selectedAssignment, setSelectedAssignment] = useState(searchParams.get('assignment') || '');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Sync state changes to URL search parameters
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (page > 1) params.set('page', String(page));
+    if (search) params.set('search', search);
+    if (selectedCategoryId) params.set('category', selectedCategoryId);
+    if (selectedProjectId) params.set('project', selectedProjectId);
+    if (selectedCondition) params.set('condition', selectedCondition);
+    if (selectedAssignment) params.set('assignment', selectedAssignment);
+
+    const queryString = params.toString();
+    const newPath = `/assets${queryString ? `?${queryString}` : ''}`;
+    
+    if (typeof window !== 'undefined' && window.location.search !== (queryString ? `?${queryString}` : '')) {
+      router.replace(newPath, { scroll: false });
+    }
+  }, [page, search, selectedCategoryId, selectedProjectId, selectedCondition, selectedAssignment, router]);
+
+  // Sync URL search parameters back to state (e.g. on browser Back/Forward navigation)
+  useEffect(() => {
+    const pageVal = parseInt(searchParams.get('page') || '1');
+    const searchVal = searchParams.get('search') || '';
+    const categoryVal = searchParams.get('category') || '';
+    const projectVal = searchParams.get('project') || '';
+    const conditionVal = searchParams.get('condition') || '';
+    const assignmentVal = searchParams.get('assignment') || '';
+
+    if (page !== pageVal) setPage(pageVal);
+    if (search !== searchVal) setSearch(searchVal);
+    if (selectedCategoryId !== categoryVal) setSelectedCategoryId(categoryVal);
+    if (selectedProjectId !== projectVal) setSelectedProjectId(projectVal);
+    if (selectedCondition !== conditionVal) setSelectedCondition(conditionVal);
+    if (selectedAssignment !== assignmentVal) setSelectedAssignment(assignmentVal);
+  }, [searchParams]);
 
   const transferCustody = useTransferCustody();
   const [assigningAsset, setAssigningAsset] = useState<any>(null);
@@ -165,12 +200,18 @@ function AssetsContent() {
                 type="text"
                 placeholder="البحث بالاسم أو معرف النظام..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 className="flex-1 min-w-[200px] px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 placeholder-slate-500 font-medium"
               />
               <select
                 value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedProjectId(e.target.value);
+                  setPage(1);
+                }}
                 className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white"
                 disabled={projects.length === 1 && !!user?.siteId}
               >
@@ -183,7 +224,10 @@ function AssetsContent() {
               </select>
               <select
                 value={selectedCategoryId}
-                onChange={(e) => setSelectedCategoryId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedCategoryId(e.target.value);
+                  setPage(1);
+                }}
                 className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white"
               >
                 <option value="">جميع الفئات</option>
@@ -195,7 +239,10 @@ function AssetsContent() {
               </select>
               <select
                 value={selectedCondition}
-                onChange={(e) => setSelectedCondition(e.target.value)}
+                onChange={(e) => {
+                  setSelectedCondition(e.target.value);
+                  setPage(1);
+                }}
                 className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white"
               >
                 <option value="">جميع الحالات</option>
@@ -207,7 +254,10 @@ function AssetsContent() {
               </select>
               <select
                 value={selectedAssignment}
-                onChange={(e) => setSelectedAssignment(e.target.value)}
+                onChange={(e) => {
+                  setSelectedAssignment(e.target.value);
+                  setPage(1);
+                }}
                 className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white"
               >
                 <option value="">التخصيص (الكل)</option>

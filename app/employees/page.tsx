@@ -3,18 +3,47 @@
 import { useProtectedRoute } from '@/app/hooks/useProtected';
 import { useEmployees, useAllEmployees, useCreateEmployee, useUpdateEmployee, useProjects, useDeleteEmployee, useAssets } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading } from '@/app/components';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Plus, Users, Trash2, Pencil, X } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 
-export default function EmployeesPage() {
+function EmployeesContent() {
   const { user, isLoading: authLoading } = useProtectedRoute();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [showAddForm, setShowAddForm] = useState(false);
   const [projectId, setProjectId] = useState('');
-  const [filterProjectId, setFilterProjectId] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [filterProjectId, setFilterProjectId] = useState(searchParams.get('project') || '');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [page, setPage] = useState(parseInt(searchParams.get('page') || '1'));
   const [employeesList, setEmployeesList] = useState<any[]>([{ name: '', department: '', isOffice: false, members: [], memberSearch: '' }]);
+
+  // Sync state changes to URL search parameters
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (page > 1) params.set('page', String(page));
+    if (search) params.set('search', search);
+    if (filterProjectId) params.set('project', filterProjectId);
+
+    const queryString = params.toString();
+    const newPath = `/employees${queryString ? `?${queryString}` : ''}`;
+    
+    if (typeof window !== 'undefined' && window.location.search !== (queryString ? `?${queryString}` : '')) {
+      router.replace(newPath, { scroll: false });
+    }
+  }, [page, search, filterProjectId, router]);
+
+  // Sync URL search parameters back to state (e.g. on browser Back/Forward navigation)
+  useEffect(() => {
+    const pageVal = parseInt(searchParams.get('page') || '1');
+    const searchVal = searchParams.get('search') || '';
+    const projectVal = searchParams.get('project') || '';
+
+    if (page !== pageVal) setPage(pageVal);
+    if (search !== searchVal) setSearch(searchVal);
+    if (filterProjectId !== projectVal) setFilterProjectId(projectVal);
+  }, [searchParams]);
 
   const { data: projectsData } = useProjects(1, 100);
   const projects = projectsData?.data || [];
@@ -667,5 +696,13 @@ export default function EmployeesPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function EmployeesPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <EmployeesContent />
+    </Suspense>
   );
 }
