@@ -45,6 +45,7 @@ export default function AssetDetailPage() {
 
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportDescription, setReportDescription] = useState('');
+  const [isImageOpen, setIsImageOpen] = useState(false);
   const reportIssueMutation = useReportIssue();
 
   const { data: maintenanceData } = useMaintenanceTasks(asset?._id || 'SKIP');
@@ -138,7 +139,8 @@ export default function AssetDetailPage() {
                       <img 
                         src={asset.image} 
                         alt={asset.name} 
-                        className="max-h-64 rounded-2xl object-cover border border-slate-200 shadow-md"
+                        onClick={() => setIsImageOpen(true)}
+                        className="max-h-64 rounded-2xl object-cover border border-slate-200 shadow-md cursor-pointer hover:opacity-90 transition-opacity"
                       />
                     </div>
                   )}
@@ -497,6 +499,27 @@ export default function AssetDetailPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Fullscreen Image Modal */}
+      {isImageOpen && asset?.image && (
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 cursor-zoom-out"
+          onClick={() => setIsImageOpen(false)}
+        >
+          <div className="relative max-w-4xl max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setIsImageOpen(false)}
+              className="absolute top-4 right-4 text-white hover:text-gray-300 p-2 bg-black/50 hover:bg-black/80 rounded-full transition-colors z-10 cursor-pointer"
+            >
+              <X className="w-6 h-6" />
+            </button>
+            <img 
+              src={asset.image} 
+              alt={asset.name} 
+              className="max-w-full max-h-[85vh] rounded-xl object-contain shadow-2xl border border-slate-800"
+            />
           </div>
         </div>
       )}

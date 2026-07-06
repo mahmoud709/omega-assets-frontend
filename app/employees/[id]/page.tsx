@@ -124,7 +124,7 @@ export default function EmployeeCustodyReport() {
                         <th className="p-4 text-sm">م</th>
                         <th className="p-4 text-sm">الباركود (System ID)</th>
                         <th className="p-4 text-sm">اسم الأصل / العهدة</th>
-                        <th className="p-4 text-sm">تاريخ الاستلام</th>
+                        <th className="p-4 text-sm">تاريخ الشراء</th>
                         <th className="p-4 text-sm">الحالة</th>
                         <th className="p-4 text-sm">ملاحظات</th>
                       </tr>
@@ -136,7 +136,7 @@ export default function EmployeeCustodyReport() {
                           <td className="p-4 text-sm font-bold text-slate-900">{asset.systemId}</td>
                           <td className="p-4 text-sm font-bold text-slate-800">{asset.name}</td>
                           <td className="p-4 text-sm text-slate-600">
-                            {asset.custodyStartDate ? new Date(asset.custodyStartDate).toLocaleDateString('ar-EG') : 'غير مسجل'}
+                            {asset.purchaseDate ? new Date(asset.purchaseDate).toLocaleDateString('ar-EG') : 'غير متوفر'}
                           </td>
                           <td className="p-4 text-sm font-bold text-slate-700">
                             {asset.condition === 'excellent' ? 'ممتاز' :
