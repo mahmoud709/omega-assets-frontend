@@ -369,8 +369,9 @@ export default function NewAssetPage() {
                                   const { compressImage } = await import('@/app/lib/imageCompressor');
                                   const compressed = await compressImage(file);
                                   handleAssetChange(index, 'image', compressed);
-                                } catch (err) {
-                                  alert('فشل ضغط الصورة');
+                                } catch (err: any) {
+                                  console.error('Compression failed:', err);
+                                  alert('فشل ضغط الصورة: ' + (err.message || err));
                                 }
                               }
                             }}

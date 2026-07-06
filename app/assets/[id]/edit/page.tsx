@@ -212,8 +212,9 @@ export default function EditAsset() {
                             const { compressImage } = await import('@/app/lib/imageCompressor');
                             const compressed = await compressImage(file);
                             setFormData(prev => ({ ...prev, image: compressed }));
-                          } catch (err) {
-                            alert('فشل ضغط الصورة');
+                          } catch (err: any) {
+                            console.error('Compression failed:', err);
+                            alert('فشل ضغط الصورة: ' + (err.message || err));
                           }
                         }
                       }}
