@@ -154,12 +154,12 @@ function AssetsContent() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-          <div className="print:hidden">
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight">سجل الأصول</h1>
-            <p className="text-slate-500 mt-2 font-medium flex items-center gap-2">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 print:mb-4">
+          <div>
+            <h1 className="text-3xl print:text-2xl font-black text-slate-900 tracking-tight">سجل الأصول</h1>
+            <p className="text-slate-500 mt-2 print:mt-1 font-medium flex items-center gap-2 print:text-sm">
               إجمالي السجلات المدخلة: 
-              <span className="text-blue-700 font-bold bg-blue-100/50 px-3 py-0.5 rounded-lg border border-blue-200 shadow-sm">
+              <span className="text-blue-700 font-bold bg-blue-100/50 px-3 py-0.5 rounded-lg border border-blue-200 shadow-sm print:border-none print:bg-transparent print:p-0">
                 {pagination.total || 0}
               </span>
               سجل
