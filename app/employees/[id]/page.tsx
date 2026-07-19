@@ -69,11 +69,11 @@ export default function EmployeeCustodyReport() {
         <Card className="print:shadow-none print:border-none">
           <CardBody className="p-8 print:p-0">
             {/* Header */}
-            <div className="flex justify-between items-center border-b-2 border-slate-800 pb-6 mb-8" dir="rtl">
+            <div className="flex justify-between items-center border-b-2 border-slate-800 pb-6 mb-8 print:pb-3 print:mb-4" dir="rtl">
               {/* Right Side - Title */}
               <div className="flex-1 text-right flex flex-col justify-center">
-                <h1 className="text-2xl font-bold text-slate-900 mb-1">كشف عهدة موظف</h1>
-                <p className="text-slate-500 font-medium text-sm">إقرار استلام عهد شخصية / مشاريع</p>
+                <h1 className="text-2xl print:text-xl font-bold text-slate-900 mb-1">كشف عهدة موظف</h1>
+                <p className="text-slate-500 font-medium text-sm print:text-xs">إقرار استلام عهد شخصية / مشاريع</p>
               </div>
               
               {/* Left Side - Logo */}
@@ -81,13 +81,13 @@ export default function EmployeeCustodyReport() {
                 <img 
                   src="/logo.png" 
                   alt="Company Logo" 
-                  className="h-20 object-contain"
+                  className="h-20 print:h-12 object-contain"
                 />
               </div>
             </div>
 
             {/* Employee Details */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-6 bg-slate-50 print:bg-slate-50/50 p-6 rounded-2xl mb-8 text-right" dir="rtl">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-6 print:gap-3 bg-slate-50 print:bg-slate-50/50 p-6 print:p-3 rounded-2xl mb-8 print:mb-4 text-right" dir="rtl">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2 text-slate-500 mb-1">
                   <User className="w-4 h-4" />
@@ -114,37 +114,37 @@ export default function EmployeeCustodyReport() {
             </div>
 
             {/* Assets Table */}
-            <div className="mb-12">
-              <h3 className="text-xl font-bold text-slate-800 mb-4 text-right" dir="rtl">تفاصيل العهد المُسلمة:</h3>
+            <div className="mb-12 print:mb-4">
+              <h3 className="text-xl print:text-lg font-bold text-slate-800 mb-4 print:mb-2 text-right" dir="rtl">تفاصيل العهد المُسلمة:</h3>
               {assets.length > 0 ? (
                 <div className="border rounded-xl overflow-hidden print:border-slate-300">
                   <table className="w-full text-right" dir="rtl">
                     <thead className="bg-slate-100 print:bg-slate-200 text-slate-700 font-bold border-b border-slate-300">
                       <tr>
-                        <th className="p-4 text-sm">م</th>
-                        <th className="p-4 text-sm">الباركود (System ID)</th>
-                        <th className="p-4 text-sm">اسم الأصل / العهدة</th>
-                        <th className="p-4 text-sm">تاريخ الشراء</th>
-                        <th className="p-4 text-sm">الحالة</th>
-                        <th className="p-4 text-sm">ملاحظات</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">م</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">الباركود (System ID)</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">اسم الأصل / العهدة</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">تاريخ الشراء</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">الحالة</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">ملاحظات</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {assets.map((asset: any, index: number) => (
                         <tr key={asset._id} className="hover:bg-slate-50 print:hover:bg-transparent">
-                          <td className="p-4 text-sm font-bold text-slate-500">{index + 1}</td>
-                          <td className="p-4 text-sm font-bold text-slate-900">{asset.systemId}</td>
-                          <td className="p-4 text-sm font-bold text-slate-800">{asset.name}</td>
-                          <td className="p-4 text-sm text-slate-600">
+                          <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-500">{index + 1}</td>
+                          <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-900">{asset.systemId}</td>
+                          <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-800">{asset.name}</td>
+                          <td className="p-4 print:p-2 print:text-xs text-sm text-slate-600">
                             {asset.purchaseDate ? new Date(asset.purchaseDate).toLocaleDateString('ar-EG') : 'غير متوفر'}
                           </td>
-                          <td className="p-4 text-sm font-bold text-slate-700">
+                          <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-700">
                             {asset.condition === 'excellent' ? 'ممتاز' :
                              asset.condition === 'good' ? 'جيد' :
                              asset.condition === 'needs_repair' ? 'يحتاج إصلاح' :
                              asset.condition === 'scrapped' ? 'تالف' : asset.condition}
                           </td>
-                          <td className="p-4 text-sm text-slate-400">.......................</td>
+                          <td className="p-4 print:p-2 print:text-xs text-sm text-slate-400">.......................</td>
                         </tr>
                       ))}
                     </tbody>
@@ -159,7 +159,7 @@ export default function EmployeeCustodyReport() {
 
             {/* Signatures Area */}
             {assets.length > 0 && (
-              <div className="mt-16 grid grid-cols-2 gap-12 text-center pt-8 border-t border-slate-200 print:break-inside-avoid">
+              <div className="mt-16 print:mt-6 grid grid-cols-2 gap-12 print:gap-4 text-center pt-8 print:pt-4 border-t border-slate-200 print:break-inside-avoid">
                 <div className="flex flex-col gap-8">
                   {employee?.isOffice && employee?.members?.length > 0 ? (
                     employee.members.map((member: any, idx: number) => (
@@ -181,14 +181,14 @@ export default function EmployeeCustodyReport() {
                   )}
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-700 mb-8">اعتماد الإدارة (أمين المخزن / المدير)</h4>
-                  <p className="text-sm text-slate-500 mb-6">أقر بتسليم العهد المذكورة أعلاه للموظف/المكتب بعد فحصها والتأكد من سلامتها.</p>
-                  <div className="flex flex-col items-center gap-6 mt-4">
-                    <div className="inline-block border-b-2 border-slate-400 border-dashed w-48 pb-2">
-                      <span className="text-slate-300 text-sm">اسم مسؤول التسليم</span>
+                  <h4 className="font-bold text-slate-700 mb-8 print:mb-4">اعتماد الإدارة (أمين المخزن / المدير)</h4>
+                  <p className="text-sm print:text-xs text-slate-500 mb-6 print:mb-3">أقر بتسليم العهد المذكورة أعلاه للموظف/المكتب بعد فحصها والتأكد من سلامتها.</p>
+                  <div className="flex flex-col items-center gap-6 print:gap-3 mt-4 print:mt-2">
+                    <div className="inline-block border-b-2 border-slate-400 border-dashed w-48 print:w-40 pb-2 print:pb-1">
+                      <span className="text-slate-300 print:text-slate-400 text-sm print:text-xs">اسم مسؤول التسليم</span>
                     </div>
-                    <div className="inline-block border-b-2 border-slate-400 border-dashed w-48 pb-2">
-                      <span className="text-slate-300 text-sm">التوقيع</span>
+                    <div className="inline-block border-b-2 border-slate-400 border-dashed w-48 print:w-40 pb-2 print:pb-1">
+                      <span className="text-slate-300 print:text-slate-400 text-sm print:text-xs">التوقيع</span>
                     </div>
                   </div>
                 </div>
@@ -214,7 +214,16 @@ export default function EmployeeCustodyReport() {
           }
           @page {
             size: A4;
-            margin: 20mm;
+            margin: 10mm;
+          }
+          /* Ensure content scales down to fit horizontally and avoids extra pages if possible */
+          html, body {
+            width: 100%;
+            height: 100%;
+          }
+          .print\\:break-inside-avoid {
+             page-break-inside: avoid;
+             break-inside: avoid;
           }
         }
       `}} />
