@@ -24,9 +24,15 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
-      // Don't redirect on public QR pages
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/assets/')) {
-        window.location.href = '/auth/login';
+      localStorage.removeItem('user');
+      
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth:unauthorized'));
+        
+        // Don't redirect on public QR pages
+        if (!window.location.pathname.startsWith('/assets/')) {
+          window.location.href = '/auth/login';
+        }
       }
     }
     return Promise.reject(error);

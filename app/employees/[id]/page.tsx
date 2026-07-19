@@ -183,8 +183,13 @@ export default function EmployeeCustodyReport() {
                 <div>
                   <h4 className="font-bold text-slate-700 mb-8">اعتماد الإدارة (أمين المخزن / المدير)</h4>
                   <p className="text-sm text-slate-500 mb-6">أقر بتسليم العهد المذكورة أعلاه للموظف/المكتب بعد فحصها والتأكد من سلامتها.</p>
-                  <div className="inline-block border-b-2 border-slate-400 border-dashed w-48 pb-2 mt-4">
-                    <span className="text-slate-300 text-sm">مسؤول التسليم توقيعه</span>
+                  <div className="flex flex-col items-center gap-6 mt-4">
+                    <div className="inline-block border-b-2 border-slate-400 border-dashed w-48 pb-2">
+                      <span className="text-slate-300 text-sm">اسم مسؤول التسليم</span>
+                    </div>
+                    <div className="inline-block border-b-2 border-slate-400 border-dashed w-48 pb-2">
+                      <span className="text-slate-300 text-sm">التوقيع</span>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -207,6 +207,21 @@ export const useTransferCustody = () => {
   });
 };
 
+export const useWithdrawAsset = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ assetId, quantity, reason }: { assetId: string; quantity: number; reason: string }) => {
+      const response = await api.post(`/custody/withdraw/${assetId}`, { quantity, reason });
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['asset'] });
+      queryClient.invalidateQueries({ queryKey: ['custody'] });
+    },
+  });
+};
+
 export const useReportIssue = () => {
   const queryClient = useQueryClient();
   return useMutation({

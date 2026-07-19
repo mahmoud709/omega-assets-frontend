@@ -1,12 +1,12 @@
 'use client';
 
 import { useAuth } from '@/app/context/auth';
-import { useAsset, useCustodyHistory, useTransferCustody, useAllEmployees, useProjects, useReportIssue, useMaintenanceTasks } from '@/app/hooks/useApi';
+import { useAsset, useCustodyHistory, useTransferCustody, useAllEmployees, useProjects, useReportIssue, useMaintenanceTasks, useWithdrawAsset } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading, Error } from '@/app/components';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Send, AlertTriangle, X, Hammer } from 'lucide-react';
+import { ArrowLeft, Send, AlertTriangle, X, Hammer, Minus } from 'lucide-react';
 import QRCode from 'react-qr-code';
 
 export default function AssetDetailPage() {
@@ -26,10 +26,17 @@ export default function AssetDetailPage() {
   const maintenanceTasks = mTasksData?.data || [];
 
   const [toProjectId, setToProjectId] = useState('');
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawQuantity, setWithdrawQuantity] = useState('1');
+  const [withdrawReason, setWithdrawReason] = useState('');
+  const withdrawAssetMutation = useWithdrawAsset();
   
   useEffect(() => {
     if (asset?.projectId?._id) {
       setToProjectId(asset.projectId._id);
+    }
+    if (asset) {
+      setWithdrawQuantity(String(asset.quantity || 1));
     }
   }, [asset]);
 
@@ -72,6 +79,26 @@ export default function AssetDetailPage() {
     }
   };
 
+  const handleWithdraw = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!withdrawReason.trim()) {
+      alert('الرجاء إدخال سبب السحب (حقل إجباري)');
+      return;
+    }
+    try {
+      await withdrawAssetMutation.mutateAsync({
+        assetId,
+        quantity: parseInt(withdrawQuantity, 10),
+        reason: withdrawReason.trim(),
+      });
+      setShowWithdraw(false);
+      setWithdrawReason('');
+      alert('تم سحب الكمية بنجاح من الأصل');
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'فشلت عملية السحب');
+    }
+  };
+
   const handleReportIssue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reportDescription.trim()) return;
@@ -103,6 +130,17 @@ export default function AssetDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Main Asset Info */}
             <div className="lg:col-span-2">
+              {!asset.isActive && (
+                <div className="mb-6 bg-amber-100 border-2 border-amber-500 text-amber-800 px-6 py-4 rounded-xl shadow-sm" dir="rtl">
+                  <div className="flex items-center gap-4">
+                    <Minus className="w-10 h-10 text-amber-600 shrink-0" />
+                    <div>
+                      <h3 className="font-bold text-xl">تنبيه: هذا الأصل غير نشط (مستهلك/مسحوب بالكامل)</h3>
+                      <p className="font-medium mt-1 text-amber-700">لقد تم سحب كامل الكمية الخاصة بهذا الأصل من النظام.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
               {asset.condition === 'needs_repair' && (
                 <div className="mb-6 bg-red-100 border-2 border-red-500 text-red-800 px-6 py-4 rounded-xl shadow-sm" dir="rtl">
                   <div className="flex items-center gap-4 mb-3">
@@ -383,6 +421,83 @@ export default function AssetDetailPage() {
                             variant="secondary"
                             onClick={() => setShowTransfer(false)}
                             className="flex-1"
+                          >
+                            إلغاء
+                          </Button>
+                        </div>
+                      </form>
+                    )}
+                  </CardBody>
+                </Card>
+              )}
+
+              {isAuthenticated && asset.isActive && (user?.role === 'admin' || user?.role === 'site_manager') && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-right text-amber-700 flex items-center gap-2 justify-end font-black" dir="rtl">
+                      <Minus className="w-5 h-5" />
+                      أمر سحب واستهلاك من الأصل
+                    </CardTitle>
+                  </CardHeader>
+                  <CardBody>
+                    {!showWithdraw ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => setShowWithdraw(true)}
+                        className="w-full flex items-center justify-center gap-2 text-amber-700 border-amber-300 bg-amber-50/50 hover:bg-amber-50 hover:border-amber-400 font-bold transition-all shadow-sm"
+                      >
+                        <Minus className="w-4 h-4" />
+                        سحب كمية من الأصل
+                      </Button>
+                    ) : (
+                      <form onSubmit={handleWithdraw} className="space-y-4 text-right" dir="rtl">
+                        <div>
+                          <label className="block text-sm font-bold text-slate-700 mb-1">
+                            الكمية المراد سحبها (الرصيد الكلي المتاح: {asset.quantity || 1})
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            max={asset.quantity || 1}
+                            value={withdrawQuantity}
+                            onChange={(e) => {
+                              const val = Math.min(asset.quantity || 1, Math.max(1, parseInt(e.target.value) || 1));
+                              setWithdrawQuantity(String(val));
+                            }}
+                            required
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl text-center focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-bold text-slate-700 mb-1">
+                            سبب السحب <span className="text-red-500">*</span>
+                          </label>
+                          <textarea
+                            value={withdrawReason}
+                            onChange={(e) => setWithdrawReason(e.target.value)}
+                            required
+                            placeholder="اكتب سبب السحب بالتفصيل (إجباري)..."
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-medium text-slate-800 text-right"
+                            rows={3}
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="danger"
+                            type="submit"
+                            disabled={withdrawAssetMutation.isPending}
+                            className="flex-1 font-bold shadow-sm shadow-red-500/20"
+                          >
+                            {withdrawAssetMutation.isPending ? 'جاري السحب...' : 'تأكيد السحب'}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() => {
+                              setShowWithdraw(false);
+                              setWithdrawQuantity(String(asset.quantity || 1));
+                              setWithdrawReason('');
+                            }}
+                            className="flex-1 font-medium"
                           >
                             إلغاء
                           </Button>

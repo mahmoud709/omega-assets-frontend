@@ -1,12 +1,12 @@
 'use client';
 
 import { useProtectedRoute } from '@/app/hooks/useProtected';
-import { useAssets, useDeleteAsset, useCategories, useProjects, useTransferCustody, useAllEmployees } from '@/app/hooks/useApi';
+import { useAssets, useDeleteAsset, useCategories, useProjects, useTransferCustody, useAllEmployees, useWithdrawAsset } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading, Error } from '@/app/components';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, Suspense } from 'react';
-import { Eye, Trash2, Plus, FileSpreadsheet, Printer, ArrowDownToLine, ArrowUpFromLine, Edit, UserPlus, X } from 'lucide-react';
+import { Eye, Trash2, Plus, FileSpreadsheet, Printer, ArrowDownToLine, ArrowUpFromLine, Edit, UserPlus, X, Minus } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 function AssetsContent() {
@@ -63,6 +63,11 @@ function AssetsContent() {
   const [transferNotes, setTransferNotes] = useState('');
   const [transferQuantity, setTransferQuantity] = useState('1');
 
+  const withdrawAsset = useWithdrawAsset();
+  const [withdrawingAsset, setWithdrawingAsset] = useState<any>(null);
+  const [withdrawQuantity, setWithdrawQuantity] = useState('1');
+  const [withdrawReason, setWithdrawReason] = useState('');
+
   const { data: employeesData } = useAllEmployees(toProjectId || undefined);
   const employees = employeesData?.data || [];
 
@@ -91,6 +96,11 @@ function AssetsContent() {
     setTransferNotes('');
     setTransferQuantity(assigningAsset ? String(assigningAsset.quantity || 1) : '1');
   }, [assigningAsset]);
+
+  useEffect(() => {
+    setWithdrawQuantity(withdrawingAsset ? String(withdrawingAsset.quantity || 1) : '1');
+    setWithdrawReason('');
+  }, [withdrawingAsset]);
 
   if (authLoading || isLoading) return <Loading />;
   if (error) return <Error message="Failed to load assets" />;
@@ -348,6 +358,17 @@ function AssetsContent() {
                               <UserPlus className="w-4 h-4" />
                               تسليم
                             </Button>
+                            {(user?.role === 'admin' || user?.role === 'site_manager') && (
+                              <Button
+                                variant="secondary"
+                                className="flex items-center gap-1 font-semibold text-amber-700 hover:bg-amber-50 border-amber-200"
+                                onClick={() => setWithdrawingAsset(asset)}
+                                title="سحب من الأصل"
+                              >
+                                <Minus className="w-4 h-4" />
+                                سحب
+                              </Button>
+                            )}
                             <Link href={`/assets/${asset._id}`}>
                               <Button variant="secondary" className="flex items-center gap-1 font-semibold">
                                 <Eye className="w-4 h-4" />
@@ -512,6 +533,83 @@ function AssetsContent() {
                   </Button>
                   <Button type="submit" variant="success" disabled={transferCustody.isPending}>
                     {transferCustody.isPending ? 'جاري الإسناد...' : 'تأكيد التسليم'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Withdraw Asset Modal */}
+        {withdrawingAsset && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" dir="rtl">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+              <div className="flex items-center justify-between p-6 border-b border-slate-100">
+                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
+                  <Minus className="w-6 h-6 text-amber-600" />
+                  سحب من الأصل: {withdrawingAsset.name}
+                </h3>
+                <button onClick={() => setWithdrawingAsset(null)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <form 
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!withdrawReason.trim()) {
+                    alert('الرجاء إدخال سبب السحب (حقل إجباري)');
+                    return;
+                  }
+                  try {
+                    await withdrawAsset.mutateAsync({
+                      assetId: withdrawingAsset._id,
+                      quantity: parseInt(withdrawQuantity, 10),
+                      reason: withdrawReason.trim(),
+                    });
+                    setWithdrawingAsset(null);
+                  } catch (error: any) {
+                    alert(error.response?.data?.message || 'فشلت عملية السحب');
+                  }
+                }} 
+                className="p-6 space-y-4 text-right"
+              >
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    الكمية المراد سحبها (الرصيد الكلي المتاح: {withdrawingAsset.quantity || 1})
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={withdrawingAsset.quantity || 1}
+                    value={withdrawQuantity}
+                    onChange={(e) => {
+                      const val = Math.min(withdrawingAsset.quantity || 1, Math.max(1, parseInt(e.target.value) || 1));
+                      setWithdrawQuantity(String(val));
+                    }}
+                    required
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-center focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
+                    سبب السحب <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    value={withdrawReason}
+                    onChange={(e) => setWithdrawReason(e.target.value)}
+                    required
+                    placeholder="اكتب سبب السحب بالتفصيل (إجباري)..."
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-medium text-slate-800 text-right"
+                    rows={3}
+                  />
+                </div>
+                
+                <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+                  <Button type="button" variant="secondary" onClick={() => setWithdrawingAsset(null)}>
+                    إلغاء
+                  </Button>
+                  <Button type="submit" variant="danger" disabled={withdrawAsset.isPending}>
+                    {withdrawAsset.isPending ? 'جاري السحب...' : 'تأكيد السحب'}
                   </Button>
                 </div>
               </form>
