@@ -142,6 +142,15 @@ function AssetsContent() {
     XLSX.writeFile(wb, "تقرير_الأصول.xlsx");
   };
 
+  // Calculate statistics for the printed report
+  const printStats = {
+    total: assets.length,
+    excellent: assets.filter((a: any) => a.condition === 'excellent').length,
+    good: assets.filter((a: any) => a.condition === 'good').length,
+    needs_repair: assets.filter((a: any) => a.condition === 'needs_repair').length,
+    bad: assets.filter((a: any) => a.condition === 'bad' || a.condition === 'scrapped').length,
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -294,7 +303,7 @@ function AssetsContent() {
                           }}
                         />
                       </TableCell>
-                      <TableCell header>معرف النظام</TableCell>
+                      <TableCell header className="print:hidden">معرف النظام</TableCell>
                       <TableCell header>الاسم</TableCell>
                       <TableCell header>الرصيد</TableCell>
                       <TableCell header>الحالة</TableCell>
@@ -317,7 +326,7 @@ function AssetsContent() {
                             }}
                           />
                         </TableCell>
-                        <TableCell className="font-mono font-bold text-slate-900">{asset.systemId}</TableCell>
+                        <TableCell className="font-mono font-bold text-slate-900 print:hidden">{asset.systemId}</TableCell>
                         <TableCell className="font-semibold text-slate-800">{asset.name}</TableCell>
                         <TableCell>
                           <span className="font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">
@@ -423,6 +432,38 @@ function AssetsContent() {
               </div>
             ) : (
               <p className="text-slate-600 font-medium">لم يتم العثور على أصول</p>
+            )}
+
+            {/* Print Summary Statistics */}
+            {assets.length > 0 && (
+              <div className="hidden print:block mt-8 p-6 border-2 border-slate-800 rounded-xl" dir="rtl">
+                <h3 className="text-lg font-black text-slate-900 mb-4 text-right border-b pb-2">ملخص حالات الأصول (في هذه الصفحة):</h3>
+                <div className="grid grid-cols-5 gap-4 text-center">
+                  <div className="p-3 border border-slate-300 rounded-lg bg-slate-100">
+                    <div className="text-slate-600 text-sm font-bold mb-1">إجمالي المعروض</div>
+                    <div className="text-2xl font-black text-slate-900">{printStats.total}</div>
+                  </div>
+                  <div className="p-3 border border-blue-200 rounded-lg bg-blue-50">
+                    <div className="text-blue-700 text-sm font-bold mb-1">ممتاز</div>
+                    <div className="text-2xl font-black text-blue-900">{printStats.excellent}</div>
+                  </div>
+                  <div className="p-3 border border-green-200 rounded-lg bg-green-50">
+                    <div className="text-green-700 text-sm font-bold mb-1">جيد</div>
+                    <div className="text-2xl font-black text-green-900">{printStats.good}</div>
+                  </div>
+                  <div className="p-3 border border-orange-200 rounded-lg bg-orange-50">
+                    <div className="text-orange-700 text-sm font-bold mb-1">يحتاج صيانة</div>
+                    <div className="text-2xl font-black text-orange-900">{printStats.needs_repair}</div>
+                  </div>
+                  <div className="p-3 border border-red-200 rounded-lg bg-red-50">
+                    <div className="text-red-700 text-sm font-bold mb-1">سيء / تالف</div>
+                    <div className="text-2xl font-black text-red-900">{printStats.bad}</div>
+                  </div>
+                </div>
+                <div className="mt-4 text-left text-sm text-slate-500 font-bold">
+                  إجمالي جميع السجلات في النظام لهذه الفلترة: {pagination.total} سجل
+                </div>
+              </div>
             )}
           </CardBody>
         </Card>
