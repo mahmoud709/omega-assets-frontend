@@ -6,8 +6,9 @@ import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableB
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, Suspense } from 'react';
-import { Eye, Trash2, Plus, FileSpreadsheet, Printer, ArrowDownToLine, ArrowUpFromLine, Edit, UserPlus, X, Minus } from 'lucide-react';
+import { Eye, Trash2, Plus, FileSpreadsheet, Printer, ArrowDownToLine, ArrowUpFromLine, Edit, UserPlus, X, Minus, MoreVertical } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import api from '@/app/lib/api';
 
 function AssetsContent() {
   const { user, isLoading: authLoading } = useProtectedRoute();
@@ -15,19 +16,35 @@ function AssetsContent() {
   const router = useRouter();
   const [page, setPage] = useState(parseInt(searchParams.get('page') || '1'));
   const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [selectedCategoryId, setSelectedCategoryId] = useState(searchParams.get('category') || '');
-  const [selectedProjectId, setSelectedProjectId] = useState(searchParams.get('project') || '');
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(searchParams.get('category') ? searchParams.get('category')!.split(',').filter(Boolean) : []);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(searchParams.get('project') ? searchParams.get('project')!.split(',').filter(Boolean) : []);
   const [selectedCondition, setSelectedCondition] = useState(searchParams.get('condition') || '');
   const [selectedAssignment, setSelectedAssignment] = useState(searchParams.get('assignment') || '');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isExporting, setIsExporting] = useState(false);
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [openProjectFilter, setOpenProjectFilter] = useState(false);
+  const [openCategoryFilter, setOpenCategoryFilter] = useState(false);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Element;
+      if (!target.closest('.actions-dropdown-container')) setOpenDropdownId(null);
+      if (!target.closest('.projects-dropdown-container')) setOpenProjectFilter(false);
+      if (!target.closest('.categories-dropdown-container')) setOpenCategoryFilter(false);
+    };
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, []);
 
   // Sync state changes to URL search parameters
   useEffect(() => {
     const params = new URLSearchParams();
     if (page > 1) params.set('page', String(page));
     if (search) params.set('search', search);
-    if (selectedCategoryId) params.set('category', selectedCategoryId);
-    if (selectedProjectId) params.set('project', selectedProjectId);
+    if (selectedCategoryIds.length > 0) params.set('category', selectedCategoryIds.join(','));
+    if (selectedProjectIds.length > 0) params.set('project', selectedProjectIds.join(','));
     if (selectedCondition) params.set('condition', selectedCondition);
     if (selectedAssignment) params.set('assignment', selectedAssignment);
 
@@ -37,7 +54,7 @@ function AssetsContent() {
     if (typeof window !== 'undefined' && window.location.search !== (queryString ? `?${queryString}` : '')) {
       router.replace(newPath, { scroll: false });
     }
-  }, [page, search, selectedCategoryId, selectedProjectId, selectedCondition, selectedAssignment, router]);
+  }, [page, search, selectedCategoryIds, selectedProjectIds, selectedCondition, selectedAssignment, router]);
 
   // Sync URL search parameters back to state (e.g. on browser Back/Forward navigation)
   useEffect(() => {
@@ -50,8 +67,8 @@ function AssetsContent() {
 
     if (page !== pageVal) setPage(pageVal);
     if (search !== searchVal) setSearch(searchVal);
-    if (selectedCategoryId !== categoryVal) setSelectedCategoryId(categoryVal);
-    if (selectedProjectId !== projectVal) setSelectedProjectId(projectVal);
+    if (selectedCategoryIds.join(',') !== categoryVal) setSelectedCategoryIds(categoryVal ? categoryVal.split(',').filter(Boolean) : []);
+    if (selectedProjectIds.join(',') !== projectVal) setSelectedProjectIds(projectVal ? projectVal.split(',').filter(Boolean) : []);
     if (selectedCondition !== conditionVal) setSelectedCondition(conditionVal);
     if (selectedAssignment !== assignmentVal) setSelectedAssignment(assignmentVal);
   }, [searchParams]);
@@ -68,13 +85,13 @@ function AssetsContent() {
   const [withdrawQuantity, setWithdrawQuantity] = useState('1');
   const [withdrawReason, setWithdrawReason] = useState('');
 
-  const { data: employeesData } = useAllEmployees(toProjectId || undefined);
+  const { data: employeesData } = useAllEmployees(selectedProjectIds.length === 1 ? selectedProjectIds[0] : undefined);
   const employees = employeesData?.data || [];
 
   const { data: projectsData } = useProjects(1, 100);
   const { data: assetsData, isLoading, error } = useAssets(
-    selectedProjectId || undefined, 
-    selectedCategoryId || undefined, 
+    selectedProjectIds.length > 0 ? selectedProjectIds.join(',') : undefined, 
+    selectedCategoryIds.length > 0 ? selectedCategoryIds.join(',') : undefined, 
     search || undefined, 
     selectedCondition || undefined,
     selectedAssignment || undefined,
@@ -83,7 +100,7 @@ function AssetsContent() {
     page, 
     20
   );
-  const { data: categoriesData } = useCategories(selectedProjectId || undefined);
+  const { data: categoriesData } = useCategories(selectedProjectIds.length === 1 ? selectedProjectIds[0] : undefined);
   const deleteAsset = useDeleteAsset();
 
   useEffect(() => {
@@ -110,36 +127,93 @@ function AssetsContent() {
   const categories = categoriesData?.data || [];
   const projects = projectsData?.data || [];
 
-  const exportToExcel = () => {
-    if (!assets || assets.length === 0) return;
-    const data = assets.map((a: any) => ({
-      'معرف النظام (System ID)': a.systemId,
-      'اسم الأصل': a.name,
-      'المشروع': a.projectId?.name || 'غير محدد',
-      'الفئة': a.categoryId?.name || 'غير محدد',
-      'الرقم التسلسلي': a.serialNumber || '-',
-      'الحالة': a.condition === 'excellent' ? 'ممتاز' : a.condition === 'good' ? 'جيد' : a.condition === 'needs_repair' ? 'يحتاج صيانة' : 'تالف / خردة',
-      'تاريخ الشراء': a.purchaseDate ? new Date(a.purchaseDate).toLocaleDateString('ar-EG') : '-',
-      'تكلفة الشراء': a.purchaseCost || '-',
-      'المورد': a.vendor || '-',
-      'العهدة الحالية (المسؤول)': a.currentCustodianId?.fullName || a.custodianName || 'عهدة المشروع (المخزن)',
-      'الرصيد': a.quantity || 1,
-      'الملاحظات': a.notes || a.specifications?.['ملاحظات'] || '-',
-    }));
-
-    const ws = XLSX.utils.json_to_sheet(data);
+  const exportToExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
     
-    // Auto-size columns (rough estimate)
-    const colWidths = Object.keys(data[0]).map(key => ({ wch: Math.max(key.length, 15) }));
-    ws['!cols'] = colWidths;
-    
-    // Set RTL direction for the worksheet
-    if(!ws['!views']) ws['!views'] = [];
-    ws['!views'].push({ rightToLeft: true });
+    try {
+      const params = new URLSearchParams();
+      if (selectedProjectIds.length > 0) params.append('projectId', selectedProjectIds.join(','));
+      if (selectedCategoryIds.length > 0) params.append('categoryId', selectedCategoryIds.join(','));
+      if (search) params.append('search', search);
+      if (selectedCondition) params.append('condition', selectedCondition);
+      if (selectedAssignment) params.append('assignment', selectedAssignment);
+      params.append('page', '1');
+      params.append('limit', '10000'); // Get up to 10000 assets
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Assets");
-    XLSX.writeFile(wb, "تقرير_الأصول.xlsx");
+      const res = await api.get(`/assets?${params.toString()}`);
+      const allAssets = res.data?.data || [];
+
+      if (allAssets.length === 0) {
+        alert('لا توجد بيانات للتصدير');
+        setIsExporting(false);
+        return;
+      }
+
+      const rawData = allAssets.map((a: any, index: number) => ({
+        'م': index + 1,
+        'اسم الأصل': a.name,
+        'الرصيد': a.quantity || 1,
+        'المشروع': a.projectId?.name || 'غير محدد',
+        'الحالة': a.condition === 'excellent' ? 'ممتاز' : a.condition === 'good' ? 'جيد' : a.condition === 'needs_repair' ? 'يحتاج صيانة' : 'تالف / خردة',
+        'المورد': a.vendor || '-',
+        'العهدة الحالية (المسؤول)': a.currentCustodianId?.fullName || a.custodianName || 'عهدة المشروع (المخزن)',
+        'الملاحظات': a.notes || a.specifications?.['ملاحظات'] || '-',
+      }));
+
+      // Create a new workbook and an empty worksheet
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet([]);
+
+      // Get project name if filtered
+      const selectedProjectName = selectedProjectIds.length === 1
+        ? projects.find((p: any) => p._id === selectedProjectIds[0])?.name 
+        : selectedProjectIds.length > 1 ? 'مشاريع محددة' : 'الشامل';
+
+      // Add a professional report header
+      const reportDate = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+      XLSX.utils.sheet_add_aoa(ws, [
+        [`تقرير عهد الأصول - ${selectedProjectName}`],
+        [`تاريخ استخراج التقرير: ${reportDate}`],
+        [`إجمالي عدد الأصول: ${allAssets.length} أصل`],
+        [] // Blank row before the table
+      ], { origin: "A1" });
+
+      // Add the table data starting from row 5
+      XLSX.utils.sheet_add_json(ws, rawData, { origin: "A5" });
+
+      // Merge the title cells for a better layout
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }, // Title spans across 10 columns
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } }, // Date
+        { s: { r: 2, c: 0 }, e: { r: 2, c: 4 } }  // Total count
+      ];
+
+      // Accurately calculate column widths based on maximum content length
+      const colWidths = Object.keys(rawData[0]).map(key => {
+        const maxContentLength = Math.max(
+          key.length, // Header length
+          ...rawData.map((row: any) => String(row[key] || '').length) // Data lengths
+        );
+        return { wch: Math.min(Math.max(maxContentLength + 4, 12), 60) }; // Padding, min 12, max 60 width
+      });
+      ws['!cols'] = colWidths;
+      
+      // Set RTL direction for the worksheet
+      if(!ws['!views']) ws['!views'] = [];
+      ws['!views'].push({ rightToLeft: true });
+
+      XLSX.utils.book_append_sheet(wb, ws, "سجل الأصول");
+      
+      // Export file with today's date in the name
+      const fileNameDate = new Date().toISOString().split('T')[0];
+      XLSX.writeFile(wb, `تقرير_الأصول_${fileNameDate}.xlsx`);
+    } catch (error) {
+      console.error('Failed to export to excel:', error);
+      alert('حدث خطأ أثناء التصدير');
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   // Calculate statistics for the printed report
@@ -157,13 +231,20 @@ function AssetsContent() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 print:mb-4">
           <div>
             <h1 className="text-3xl print:text-2xl font-black text-slate-900 tracking-tight">سجل الأصول</h1>
-            <p className="text-slate-500 mt-2 print:mt-1 font-medium flex items-center gap-2 print:text-sm">
-              إجمالي السجلات المدخلة: 
-              <span className="text-blue-700 font-bold bg-blue-100/50 px-3 py-0.5 rounded-lg border border-blue-200 shadow-sm print:border-none print:bg-transparent print:p-0">
-                {pagination.total || 0}
+            <div className="text-slate-500 mt-2 print:mt-1 font-medium flex items-center gap-4 print:text-sm">
+              <span className="flex items-center gap-2">
+                إجمالي السجلات: 
+                <span className="text-blue-700 font-bold bg-blue-100/50 px-3 py-0.5 rounded-lg border border-blue-200 shadow-sm print:border-none print:bg-transparent print:p-0">
+                  {pagination.total || 0}
+                </span>
               </span>
-              سجل
-            </p>
+              <span className="flex items-center gap-2">
+                إجمالي الرصيد (الكميات): 
+                <span className="text-green-700 font-bold bg-green-100/50 px-3 py-0.5 rounded-lg border border-green-200 shadow-sm print:border-none print:bg-transparent print:p-0">
+                  {pagination.totalQuantity || 0}
+                </span>
+              </span>
+            </div>
           </div>
             <div className="flex flex-wrap gap-3 print:hidden">
             {selectedIds.length > 0 && (
@@ -191,10 +272,11 @@ function AssetsContent() {
                 <Button 
                   variant="secondary" 
                   onClick={exportToExcel}
-                  className="flex items-center gap-2 border border-green-300 bg-white text-green-700 hover:bg-green-50 shadow-sm transition-all"
+                  disabled={isExporting}
+                  className="flex items-center gap-2 border border-green-300 bg-white text-green-700 hover:bg-green-50 shadow-sm transition-all disabled:opacity-50"
                 >
                   <ArrowDownToLine className="w-4 h-4" />
-                  تصدير إلى Excel
+                  {isExporting ? 'جاري التصدير...' : 'تصدير إلى Excel'}
                 </Button>
               )}
               <Link href="/assets/import">
@@ -225,37 +307,85 @@ function AssetsContent() {
                 }}
                 className="flex-1 min-w-[200px] px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 placeholder-slate-500 font-medium"
               />
-              <select
-                value={selectedProjectId}
-                onChange={(e) => {
-                  setSelectedProjectId(e.target.value);
-                  setPage(1);
-                }}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white"
-                disabled={projects.length === 1 && !!user?.siteId}
-              >
-                <option value="">جميع المشاريع</option>
-                {projects.map((p: any) => (
-                  <option key={p._id} value={p._id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={selectedCategoryId}
-                onChange={(e) => {
-                  setSelectedCategoryId(e.target.value);
-                  setPage(1);
-                }}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white"
-              >
-                <option value="">جميع الفئات</option>
-                {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((category: any) => (
-                  <option key={category._id} value={category._id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
+              <div className="relative projects-dropdown-container">
+                <button
+                  type="button"
+                  onClick={() => setOpenProjectFilter(!openProjectFilter)}
+                  className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white flex items-center justify-between min-w-[200px]"
+                  disabled={projects.length === 1 && !!user?.siteId}
+                >
+                  <span className="truncate max-w-[150px]">
+                    {selectedProjectIds.length === 0 
+                      ? 'جميع المشاريع' 
+                      : selectedProjectIds.length === 1 
+                        ? projects.find((p: any) => p._id === selectedProjectIds[0])?.name || 'مشروع محدد'
+                        : `${selectedProjectIds.length} مشاريع محددة`
+                    }
+                  </span>
+                  <span className="text-slate-400 text-xs ml-2">▼</span>
+                </button>
+                {openProjectFilter && (
+                  <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1">
+                    {projects.map((p: any) => (
+                      <label key={p._id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-50 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                          checked={selectedProjectIds.includes(p._id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedProjectIds([...selectedProjectIds, p._id]);
+                            } else {
+                              setSelectedProjectIds(selectedProjectIds.filter(id => id !== p._id));
+                            }
+                            setPage(1);
+                          }}
+                        />
+                        <span className="text-sm font-medium text-slate-700">{p.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="relative categories-dropdown-container">
+                <button
+                  type="button"
+                  onClick={() => setOpenCategoryFilter(!openCategoryFilter)}
+                  className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 bg-white flex items-center justify-between min-w-[200px]"
+                >
+                  <span className="truncate max-w-[150px]">
+                    {selectedCategoryIds.length === 0 
+                      ? 'جميع الفئات' 
+                      : selectedCategoryIds.length === 1 
+                        ? categories.find((c: any) => c._id === selectedCategoryIds[0])?.name || 'فئة محددة'
+                        : `${selectedCategoryIds.length} فئات محددة`
+                    }
+                  </span>
+                  <span className="text-slate-400 text-xs ml-2">▼</span>
+                </button>
+                {openCategoryFilter && (
+                  <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1">
+                    {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((category: any) => (
+                      <label key={category._id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-50 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                          checked={selectedCategoryIds.includes(category._id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedCategoryIds([...selectedCategoryIds, category._id]);
+                            } else {
+                              setSelectedCategoryIds(selectedCategoryIds.filter(id => id !== category._id));
+                            }
+                            setPage(1);
+                          }}
+                        />
+                        <span className="text-sm font-medium text-slate-700">{category.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
               <select
                 value={selectedCondition}
                 onChange={(e) => {
@@ -288,7 +418,7 @@ function AssetsContent() {
           </CardHeader>
           <CardBody>
             {assets.length > 0 ? (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto min-h-[300px]">
                 <Table>
                   <TableHead>
                     <TableRow>
@@ -356,49 +486,77 @@ function AssetsContent() {
                         <TableCell className="font-medium text-slate-600">
                           {asset.notes || '-'}
                         </TableCell>
-                        <TableCell className="print:hidden">
-                          <div className="flex gap-2">
-                            <Button
-                              variant="secondary"
-                              className="flex items-center gap-1 font-semibold text-green-700 hover:bg-green-50 border-green-200"
-                              onClick={() => setAssigningAsset(asset)}
-                              title="تسليم عهدة لموظف"
-                            >
-                              <UserPlus className="w-4 h-4" />
-                              تسليم
-                            </Button>
-                            {(user?.role === 'admin' || user?.role === 'site_manager') && (
-                              <Button
-                                variant="secondary"
-                                className="flex items-center gap-1 font-semibold text-amber-700 hover:bg-amber-50 border-amber-200"
-                                onClick={() => setWithdrawingAsset(asset)}
-                                title="سحب من الأصل"
-                              >
-                                <Minus className="w-4 h-4" />
-                                سحب
-                              </Button>
-                            )}
-                            <Link href={`/assets/${asset._id}`}>
-                              <Button variant="secondary" className="flex items-center gap-1 font-semibold">
-                                <Eye className="w-4 h-4" />
-                                عرض
-                              </Button>
-                            </Link>
-                            <Link href={`/assets/${asset._id}/edit`}>
-                              <Button variant="secondary" className="flex items-center gap-1 font-semibold text-blue-700 hover:bg-blue-50 border-blue-200">
-                                <Edit className="w-4 h-4" />
-                              </Button>
-                            </Link>
-                            <Button
-                              variant="danger"
+                        <TableCell className="print:hidden relative">
+                          <div className="flex justify-center actions-dropdown-container">
+                            <button
                               onClick={() => {
-                                if (confirm('هل أنت متأكد من حذف هذا الأصل؟')) {
-                                  deleteAsset.mutate(asset._id);
-                                }
+                                setOpenDropdownId(openDropdownId === asset._id ? null : asset._id);
                               }}
+                              className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
                             >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                              <MoreVertical className="w-5 h-5" />
+                            </button>
+                            
+                            {openDropdownId === asset._id && (
+                              <div 
+                                className="absolute left-6 top-10 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 flex flex-col py-1 overflow-hidden"
+                              >
+                                <button
+                                  className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-green-700 transition-colors w-full text-right"
+                                  onClick={() => {
+                                    setAssigningAsset(asset);
+                                    setOpenDropdownId(null);
+                                  }}
+                                >
+                                  <UserPlus className="w-4 h-4" />
+                                  تسليم عهدة لموظف
+                                </button>
+                                
+                                {(user?.role === 'admin' || user?.role === 'site_manager') && (
+                                  <button
+                                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-amber-700 transition-colors w-full text-right"
+                                    onClick={() => {
+                                      setWithdrawingAsset(asset);
+                                      setOpenDropdownId(null);
+                                    }}
+                                  >
+                                    <Minus className="w-4 h-4" />
+                                    سحب من الأصل
+                                  </button>
+                                )}
+                                
+                                <Link 
+                                  href={`/assets/${asset._id}`}
+                                  className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-blue-700 transition-colors w-full text-right"
+                                  onClick={() => setOpenDropdownId(null)}
+                                >
+                                  <Eye className="w-4 h-4" />
+                                  عرض التفاصيل
+                                </Link>
+                                
+                                <Link 
+                                  href={`/assets/${asset._id}/edit`}
+                                  className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-blue-700 transition-colors w-full text-right"
+                                  onClick={() => setOpenDropdownId(null)}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                  تعديل البيانات
+                                </Link>
+                                
+                                <button
+                                  className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors w-full text-right border-t border-slate-100"
+                                  onClick={() => {
+                                    if (confirm('هل أنت متأكد من حذف هذا الأصل؟')) {
+                                      deleteAsset.mutate(asset._id);
+                                    }
+                                    setOpenDropdownId(null);
+                                  }}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                  حذف الأصل
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>

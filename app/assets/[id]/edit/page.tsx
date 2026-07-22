@@ -1,7 +1,7 @@
 'use client';
 
 import { useProtectedRoute } from '@/app/hooks/useProtected';
-import { useEmployees, useAllEmployees } from '@/app/hooks/useApi';
+import { useEmployees, useAllEmployees, useCategories } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Loading } from '@/app/components';
 import { useRouter, useParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
@@ -19,6 +19,7 @@ export default function EditAsset() {
 
   const [formData, setFormData] = useState({
     name: '',
+    categoryId: '',
     quantity: 1,
     serialNumber: '',
     condition: 'good',
@@ -39,11 +40,14 @@ export default function EditAsset() {
     enabled: !!assetId,
   });
 
+  const [hasInitialized, setHasInitialized] = useState(false);
+
   useEffect(() => {
-    if (assetData?.asset) {
+    if (assetData?.asset && !hasInitialized) {
       const a = assetData.asset;
       setFormData({
         name: a.name || '',
+        categoryId: a.categoryId?._id || a.categoryId || '',
         quantity: a.quantity || 1,
         serialNumber: a.serialNumber || '',
         condition: a.condition || 'good',
@@ -54,11 +58,15 @@ export default function EditAsset() {
         custodianName: a.custodianName || '',
         image: a.image || '',
       });
+      setHasInitialized(true);
     }
-  }, [assetData]);
+  }, [assetData, hasInitialized]);
 
   const { data: employeesData } = useAllEmployees(assetData?.asset?.projectId?._id);
   const employees = employeesData?.data || [];
+
+  const { data: categoriesData } = useCategories(assetData?.asset?.projectId?._id);
+  const categories = categoriesData?.data || [];
 
   const updateMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -111,6 +119,20 @@ export default function EditAsset() {
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 rounded-xl focus:ring-2 focus:ring-blue-500"
                   />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">الفئة *</label>
+                  <select
+                    required
+                    value={formData.categoryId}
+                    onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 rounded-xl focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">-- اختر الفئة --</option>
+                    {categories.map((cat: any) => (
+                      <option key={cat._id} value={cat._id}>{cat.name}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-2">الرصيد</label>

@@ -124,7 +124,7 @@ export default function EmployeeCustodyReport() {
                         <th className="p-4 print:p-2 print:text-xs text-sm">م</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">الباركود (System ID)</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">اسم الأصل / العهدة</th>
-                        <th className="p-4 print:p-2 print:text-xs text-sm">تاريخ الشراء</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">الكمية</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">الحالة</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">ملاحظات</th>
                       </tr>
@@ -135,8 +135,8 @@ export default function EmployeeCustodyReport() {
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-500">{index + 1}</td>
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-900">{asset.systemId}</td>
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-800">{asset.name}</td>
-                          <td className="p-4 print:p-2 print:text-xs text-sm text-slate-600">
-                            {asset.purchaseDate ? new Date(asset.purchaseDate).toLocaleDateString('ar-EG') : 'غير متوفر'}
+                          <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-600">
+                            {asset.quantity || 1}
                           </td>
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-700">
                             {asset.condition === 'excellent' ? 'ممتاز' :
