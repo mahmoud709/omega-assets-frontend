@@ -17,7 +17,16 @@ function AssetsContent() {
   const [page, setPage] = useState(parseInt(searchParams.get('page') || '1'));
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(searchParams.get('category') ? searchParams.get('category')!.split(',').filter(Boolean) : []);
-  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(searchParams.get('project') ? searchParams.get('project')!.split(',').filter(Boolean) : []);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(() => {
+    // Try to get from localStorage first, then fall back to URL params
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('selectedProjectIds');
+      if (stored) {
+        return JSON.parse(stored);
+      }
+    }
+    return searchParams.get('project') ? searchParams.get('project')!.split(',').filter(Boolean) : [];
+  });
   const [selectedCondition, setSelectedCondition] = useState(searchParams.get('condition') || '');
   const [selectedAssignment, setSelectedAssignment] = useState(searchParams.get('assignment') || '');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -25,6 +34,16 @@ function AssetsContent() {
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   const [openProjectFilter, setOpenProjectFilter] = useState(false);
   const [openCategoryFilter, setOpenCategoryFilter] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewData, setPreviewData] = useState<any[]>([]);
+  const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
+  const [projectNameForExport, setProjectNameForExport] = useState('');
+  const [signatory1Name, setSignatory1Name] = useState('');
+  const [signatory1Title, setSignatory1Title] = useState('');
+  const [signatory2Name, setSignatory2Name] = useState('');
+  const [signatory2Title, setSignatory2Title] = useState('');
+  const [signatory3Name, setSignatory3Name] = useState('');
+  const [signatory3Title, setSignatory3Title] = useState('');
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -55,6 +74,13 @@ function AssetsContent() {
       router.replace(newPath, { scroll: false });
     }
   }, [page, search, selectedCategoryIds, selectedProjectIds, selectedCondition, selectedAssignment, router]);
+
+  // Save selectedProjectIds to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('selectedProjectIds', JSON.stringify(selectedProjectIds));
+    }
+  }, [selectedProjectIds]);
 
   // Sync URL search parameters back to state (e.g. on browser Back/Forward navigation)
   useEffect(() => {
@@ -127,9 +153,9 @@ function AssetsContent() {
   const categories = categoriesData?.data || [];
   const projects = projectsData?.data || [];
 
-  const exportToExcel = async () => {
-    if (isExporting) return;
-    setIsExporting(true);
+  const previewExcel = async () => {
+    if (isGeneratingPreview) return;
+    setIsGeneratingPreview(true);
     
     try {
       const params = new URLSearchParams();
@@ -139,14 +165,14 @@ function AssetsContent() {
       if (selectedCondition) params.append('condition', selectedCondition);
       if (selectedAssignment) params.append('assignment', selectedAssignment);
       params.append('page', '1');
-      params.append('limit', '10000'); // Get up to 10000 assets
+      params.append('limit', '10000');
 
       const res = await api.get(`/assets?${params.toString()}`);
       const allAssets = res.data?.data || [];
 
       if (allAssets.length === 0) {
-        alert('لا توجد بيانات للتصدير');
-        setIsExporting(false);
+        alert('لا توجد بيانات للمعاينة');
+        setIsGeneratingPreview(false);
         return;
       }
 
@@ -161,53 +187,157 @@ function AssetsContent() {
         'الملاحظات': a.notes || a.specifications?.['ملاحظات'] || '-',
       }));
 
-      // Create a new workbook and an empty worksheet
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet([]);
+      setPreviewData(rawData);
+      setShowPreview(true);
+    } catch (error) {
+      console.error('Failed to preview excel:', error);
+      alert('حدث خطأ أثناء إنشاء المعاينة');
+    } finally {
+      setIsGeneratingPreview(false);
+    }
+  };
 
-      // Get project name if filtered
-      const selectedProjectName = selectedProjectIds.length === 1
+  const exportToExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    
+    try {
+      const params = new URLSearchParams();
+      if (selectedProjectIds.length > 0) params.append('projectId', selectedProjectIds.join(','));
+      if (selectedCategoryIds.length > 0) params.append('categoryId', selectedCategoryIds.join(','));
+      if (search) params.append('search', search);
+      if (selectedCondition) params.append('condition', selectedCondition);
+      if (selectedAssignment) params.append('assignment', selectedAssignment);
+      params.append('page', '1');
+      params.append('limit', '10000');
+
+      const res = await api.get(`/assets?${params.toString()}`);
+      const allAssets = res.data?.data || [];
+
+      if (allAssets.length === 0) {
+        alert('لا توجد بيانات للتصدير');
+        setIsExporting(false);
+        return;
+      }
+
+      // Get project name from input or filter
+      const displayProjectName = projectNameForExport || (selectedProjectIds.length === 1
         ? projects.find((p: any) => p._id === selectedProjectIds[0])?.name 
-        : selectedProjectIds.length > 1 ? 'مشاريع محددة' : 'الشامل';
+        : selectedProjectIds.length > 1 ? 'مشاريع محددة' : 'الشامل');
 
-      // Add a professional report header
       const reportDate = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
-      XLSX.utils.sheet_add_aoa(ws, [
-        [`تقرير عهد الأصول - ${selectedProjectName}`],
-        [`تاريخ استخراج التقرير: ${reportDate}`],
-        [`إجمالي عدد الأصول: ${allAssets.length} أصل`],
-        [] // Blank row before the table
-      ], { origin: "A1" });
 
-      // Add the table data starting from row 5
-      XLSX.utils.sheet_add_json(ws, rawData, { origin: "A5" });
+      // Create workbook
+      const wb = XLSX.utils.book_new();
 
-      // Merge the title cells for a better layout
-      ws['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }, // Title spans across 10 columns
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } }, // Date
-        { s: { r: 2, c: 0 }, e: { r: 2, c: 4 } }  // Total count
-      ];
-
-      // Accurately calculate column widths based on maximum content length
-      const colWidths = Object.keys(rawData[0]).map(key => {
-        const maxContentLength = Math.max(
-          key.length, // Header length
-          ...rawData.map((row: any) => String(row[key] || '').length) // Data lengths
-        );
-        return { wch: Math.min(Math.max(maxContentLength + 4, 12), 60) }; // Padding, min 12, max 60 width
+      // Group assets by category
+      const assetsByCategory: { [key: string]: any[] } = {};
+      allAssets.forEach((asset: any) => {
+        const categoryName = asset.categoryId?.name || 'غير مصنف';
+        if (!assetsByCategory[categoryName]) {
+          assetsByCategory[categoryName] = [];
+        }
+        assetsByCategory[categoryName].push(asset);
       });
-      ws['!cols'] = colWidths;
-      
-      // Set RTL direction for the worksheet
-      if(!ws['!views']) ws['!views'] = [];
-      ws['!views'].push({ rightToLeft: true });
 
-      XLSX.utils.book_append_sheet(wb, ws, "سجل الأصول");
+      // Create summary sheet
+      const summaryData = Object.keys(assetsByCategory).map(categoryName => ({
+        'الفئة': categoryName,
+        'عدد الأصول': assetsByCategory[categoryName].length,
+        'إجمالي الرصيد': assetsByCategory[categoryName].reduce((sum: number, a: any) => sum + (a.quantity || 1), 0),
+      }));
+
+      // Add total row
+      summaryData.push({
+        'الفئة': 'الإجمالي',
+        'عدد الأصول': allAssets.length,
+        'إجمالي الرصيد': allAssets.reduce((sum: number, a: any) => sum + (a.quantity || 1), 0),
+      });
+
+      const summaryWs = XLSX.utils.json_to_sheet([]);
+      XLSX.utils.sheet_add_aoa(summaryWs, [
+        [`الملخص العام - ${displayProjectName}`],
+        [`تاريخ التقرير: ${reportDate}`],
+        [],
+      ], { origin: "A1" });
+      XLSX.utils.sheet_add_json(summaryWs, summaryData, { origin: "A4" });
+      summaryWs['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
+      ];
+      summaryWs['!cols'] = [{ wch: 25 }, { wch: 15 }, { wch: 15 }];
+      if(!summaryWs['!views']) summaryWs['!views'] = [];
+      summaryWs['!views'].push({ rightToLeft: true });
+      XLSX.utils.book_append_sheet(wb, summaryWs, "الملخص العام");
+
+      // Create individual sheets for each category
+      Object.keys(assetsByCategory).forEach(categoryName => {
+        const categoryAssets = assetsByCategory[categoryName];
+        const rawData = categoryAssets.map((a: any, index: number) => ({
+          'م': index + 1,
+          'اسم الأصل': a.name,
+          'الرصيد': a.quantity || 1,
+          'المشروع': a.projectId?.name || 'غير محدد',
+          'الحالة': a.condition === 'excellent' ? 'ممتاز' : a.condition === 'good' ? 'جيد' : a.condition === 'needs_repair' ? 'يحتاج صيانة' : 'تالف / خردة',
+          'المورد': a.vendor || '-',
+          'العهدة الحالية (المسؤول)': a.currentCustodianId?.fullName || a.custodianName || 'عهدة المشروع (المخزن)',
+          'الملاحظات': a.notes || a.specifications?.['ملاحظات'] || '-',
+        }));
+
+        const ws = XLSX.utils.json_to_sheet([]);
+        XLSX.utils.sheet_add_aoa(ws, [
+          [`${categoryName} - ${displayProjectName}`],
+          [`عدد الأصول: ${categoryAssets.length}`],
+          [],
+        ], { origin: "A1" });
+        XLSX.utils.sheet_add_json(ws, rawData, { origin: "A4" });
+
+        ws['!merges'] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
+        ];
+
+        const colWidths = Object.keys(rawData[0]).map(key => {
+          const maxContentLength = Math.max(
+            key.length,
+            ...rawData.map((row: any) => String(row[key] || '').length)
+          );
+          return { wch: Math.min(Math.max(maxContentLength + 4, 12), 60) };
+        });
+        ws['!cols'] = colWidths;
+        
+        if(!ws['!views']) ws['!views'] = [];
+        ws['!views'].push({ rightToLeft: true });
+
+        // Use safe sheet name (max 31 chars, no special chars)
+        const safeSheetName = categoryName.replace(/[\/\\\?\*\[\]]/g, '_').substring(0, 31);
+        XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+      });
+
+      // Add signature sheet
+      const signatureWs = XLSX.utils.json_to_sheet([]);
+      const signatureData = [
+        ['قسم التوقيعات', '', '', '', '', '', '', ''],
+        ['', '', '', '', '', '', '', ''],
+        ['الاسم', signatory1Name || '.....................', '', 'الوظيفة', signatory1Title || '.....................', '', 'التوقيع', ''],
+        ['', '', '', '', '', '', '', ''],
+        ['الاسم', signatory2Name || '.....................', '', 'الوظيفة', signatory2Title || '.....................', '', 'التوقيع', ''],
+        ['', '', '', '', '', '', '', ''],
+        ['الاسم', signatory3Name || '.....................', '', 'الوظيفة', signatory3Title || '.....................', '', 'التوقيع', ''],
+      ];
+      XLSX.utils.sheet_add_aoa(signatureWs, signatureData, { origin: "A1" });
+      signatureWs['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+      ];
+      signatureWs['!cols'] = [{ wch: 20 }, { wch: 25 }, { wch: 5 }, { wch: 20 }, { wch: 25 }, { wch: 5 }, { wch: 15 }, { wch: 10 }];
+      if(!signatureWs['!views']) signatureWs['!views'] = [];
+      signatureWs['!views'].push({ rightToLeft: true });
+      XLSX.utils.book_append_sheet(wb, signatureWs, "التوقيعات");
       
-      // Export file with today's date in the name
+      // Export file with project name and date
       const fileNameDate = new Date().toISOString().split('T')[0];
-      XLSX.writeFile(wb, `تقرير_الأصول_${fileNameDate}.xlsx`);
+      const safeProjectName = (projectNameForExport || displayProjectName).replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '_');
+      XLSX.writeFile(wb, `تقرير_الأصول_${safeProjectName}_${fileNameDate}.xlsx`);
     } catch (error) {
       console.error('Failed to export to excel:', error);
       alert('حدث خطأ أثناء التصدير');
@@ -269,15 +399,26 @@ function AssetsContent() {
                 طباعة السجل
               </Button>
               {user?.role === 'admin' && (
-                <Button 
-                  variant="secondary" 
-                  onClick={exportToExcel}
-                  disabled={isExporting}
-                  className="flex items-center gap-2 border border-green-300 bg-white text-green-700 hover:bg-green-50 shadow-sm transition-all disabled:opacity-50"
-                >
-                  <ArrowDownToLine className="w-4 h-4" />
-                  {isExporting ? 'جاري التصدير...' : 'تصدير إلى Excel'}
-                </Button>
+                <>
+                  <Button 
+                    variant="secondary" 
+                    onClick={previewExcel}
+                    disabled={isGeneratingPreview}
+                    className="flex items-center gap-2 border border-purple-300 bg-white text-purple-700 hover:bg-purple-50 shadow-sm transition-all disabled:opacity-50"
+                  >
+                    <Eye className="w-4 h-4" />
+                    {isGeneratingPreview ? 'جاري المعاينة...' : 'معاينة'}
+                  </Button>
+                  <Button 
+                    variant="secondary" 
+                    onClick={exportToExcel}
+                    disabled={isExporting}
+                    className="flex items-center gap-2 border border-green-300 bg-white text-green-700 hover:bg-green-50 shadow-sm transition-all disabled:opacity-50"
+                  >
+                    <ArrowDownToLine className="w-4 h-4" />
+                    {isExporting ? 'جاري التصدير...' : 'تصدير إلى Excel'}
+                  </Button>
+                </>
               )}
               <Link href="/assets/import">
                 <Button variant="secondary" className="flex items-center gap-2 border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 hover:border-blue-300 shadow-sm transition-all">
@@ -812,6 +953,106 @@ function AssetsContent() {
                   </Button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Excel Preview Modal */}
+        {showPreview && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" dir="rtl">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
+              <div className="flex items-center justify-between p-6 border-b border-slate-100">
+                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
+                  <Eye className="w-6 h-6 text-purple-600" />
+                  معاينة ملف Excel
+                </h3>
+                <button onClick={() => setShowPreview(false)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-auto p-6">
+                {/* Project Name Input */}
+                <div className="mb-6 bg-purple-50 p-4 rounded-xl border border-purple-200">
+                  <label className="block text-sm font-bold text-slate-700 mb-2">
+                    اسم المشروع (سيظهر في رأس التقرير واسم الملف)
+                  </label>
+                  <input
+                    type="text"
+                    value={projectNameForExport}
+                    onChange={(e) => setProjectNameForExport(e.target.value)}
+                    placeholder="أدخل اسم المشروع..."
+                    className="w-full px-4 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-slate-900 font-medium"
+                  />
+                </div>
+
+                {/* Signatories Section */}
+                <div className="mb-6 bg-blue-50 p-4 rounded-xl border border-blue-200">
+                  <h4 className="text-lg font-bold text-slate-800 mb-4">قسم التوقيعات</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {[1, 2, 3].map((num) => (
+                      <div key={num} className="bg-white p-3 rounded-lg border border-blue-100">
+                        <label className="block text-xs font-bold text-slate-600 mb-1">
+                          الموقع {num} - الاسم
+                        </label>
+                        <input
+                          type="text"
+                          value={num === 1 ? signatory1Name : num === 2 ? signatory2Name : signatory3Name}
+                          onChange={(e) => num === 1 ? setSignatory1Name(e.target.value) : num === 2 ? setSignatory2Name(e.target.value) : setSignatory3Name(e.target.value)}
+                          placeholder="الاسم..."
+                          className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 font-medium mb-2"
+                        />
+                        <label className="block text-xs font-bold text-slate-600 mb-1">
+                          الوظيفة
+                        </label>
+                        <input
+                          type="text"
+                          value={num === 1 ? signatory1Title : num === 2 ? signatory2Title : signatory3Title}
+                          onChange={(e) => num === 1 ? setSignatory1Title(e.target.value) : num === 2 ? setSignatory2Title(e.target.value) : setSignatory3Title(e.target.value)}
+                          placeholder="الوظيفة..."
+                          className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 font-medium"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mb-4 text-sm text-slate-600 font-medium">
+                  إجمالي السجلات: {previewData.length}
+                </div>
+                <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                  <table className="w-full text-right">
+                    <thead className="bg-slate-100 border-b border-slate-200">
+                      <tr>
+                        {previewData.length > 0 && Object.keys(previewData[0]).map((key) => (
+                          <th key={key} className="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">
+                            {key}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {previewData.map((row, index) => (
+                        <tr key={index} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                          {Object.values(row).map((value, cellIndex) => (
+                            <td key={cellIndex} className="px-4 py-2 text-sm text-slate-700 border-b border-slate-100 whitespace-nowrap">
+                              {String(value)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div className="p-6 border-t border-slate-100 flex justify-end gap-3">
+                <Button variant="secondary" onClick={() => setShowPreview(false)}>
+                  إغلاق
+                </Button>
+                <Button variant="success" onClick={() => { setShowPreview(false); exportToExcel(); }}>
+                  <ArrowDownToLine className="w-4 h-4 ml-2" />
+                  تصدير إلى Excel
+                </Button>
+              </div>
             </div>
           </div>
         )}

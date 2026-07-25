@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useAuth } from '../context/auth';
-import { Menu, LogOut, Home, Package, FolderOpen, Users } from 'lucide-react';
+import { Menu, LogOut, Home, Package, FolderOpen, Users, Tags } from 'lucide-react';
 import { useState } from 'react';
 
 export default function Navbar() {
@@ -52,6 +52,15 @@ export default function Navbar() {
                   <Users className="w-4 h-4" />
                   الموظفين
                 </Link>
+                {user.role === 'admin' && (
+                  <Link
+                    href="/categories"
+                    className="flex items-center gap-2 hover:text-blue-400 transition"
+                  >
+                    <Tags className="w-4 h-4" />
+                    الفئات
+                  </Link>
+                )}
                 {user.role === 'admin' && (
                   <Link
                     href="/reports"
@@ -126,6 +135,11 @@ export default function Navbar() {
             <Link href="/employees" className="block px-2 py-2 hover:bg-gray-800 rounded">
               الموظفين
             </Link>
+            {user.role === 'admin' && (
+              <Link href="/categories" className="block px-2 py-2 hover:bg-gray-800 rounded">
+                الفئات
+              </Link>
+            )}
             {user.role === 'admin' && (
               <Link href="/reports" className="block px-2 py-2 hover:bg-gray-800 rounded">
                 التقارير
