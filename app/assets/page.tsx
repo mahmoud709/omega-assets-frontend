@@ -563,7 +563,7 @@ function AssetsContent() {
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
           pagebreak: { mode: ['css', 'legacy'] },
-        })
+        } as any)
         .from(iframeDoc.body)
         .save();
 
