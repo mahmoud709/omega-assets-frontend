@@ -538,7 +538,7 @@ function AssetsContent() {
       document.body.appendChild(iframe);
 
       const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-      if (!iframeDoc) throw new Error('Cannot access iframe');
+      if (!iframeDoc) throw new globalThis.Error('Cannot access iframe');
       iframeDoc.open();
       iframeDoc.write(pdfHTML);
       iframeDoc.close();
