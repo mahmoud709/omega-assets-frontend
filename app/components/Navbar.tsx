@@ -1,163 +1,194 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '../context/auth';
-import { Menu, LogOut, Home, Package, FolderOpen, Users, Tags } from 'lucide-react';
-import { useState } from 'react';
+import { 
+  Menu, 
+  X, 
+  LogOut, 
+  Home, 
+  Package, 
+  FolderOpen, 
+  Users, 
+  Tags, 
+  FileText, 
+  Wrench, 
+  ShieldCheck,
+  ChevronRight
+} from 'lucide-react';
+import { useState, useEffect } from 'react';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  const pathname = usePathname();
 
-  // Hide the Navbar completely for unauthenticated visitors (e.g. public QR scans)
+  // Auto-close sidebar when route changes
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
+
+  // Hide Navbar completely for unauthenticated visitors (e.g. public QR scans)
   if (!user) return null;
 
-  return (
-    <nav className="bg-gray-900 text-white shadow-lg print:hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <Link href="/" className="text-2xl font-bold flex items-center gap-2">
-            <Package className="w-6 h-6" />
-            العهد
-          </Link>
+  const navItems = [
+    { href: '/dashboard', label: 'الرئيسية', icon: Home, roles: ['admin', 'site_manager', 'viewer'] },
+    { href: '/assets', label: 'الأصول', icon: Package, roles: ['admin', 'site_manager', 'viewer'] },
+    { href: '/projects', label: 'المشاريع', icon: FolderOpen, roles: ['admin', 'site_manager', 'viewer'] },
+    { href: '/employees', label: 'الموظفين', icon: Users, roles: ['admin', 'site_manager', 'viewer'] },
+    { href: '/categories', label: 'الفئات', icon: Tags, roles: ['admin'] },
+    { href: '/reports', label: 'التقارير', icon: FileText, roles: ['admin'] },
+    { href: '/maintenance', label: 'طلبات الصيانة', icon: Wrench, roles: ['admin'] },
+    { href: '/users', label: 'المستخدمين', icon: ShieldCheck, roles: ['admin'] },
+  ];
 
-          <div className="hidden md:flex items-center gap-8">
-            {user && (
-              <>
-                <Link
-                  href="/dashboard"
-                  className="flex items-center gap-2 hover:text-blue-400 transition"
-                >
-                  <Home className="w-4 h-4" />
-                  الرئيسية
-                </Link>
-                <Link
-                  href="/assets"
-                  className="flex items-center gap-2 hover:text-blue-400 transition"
-                >
-                  <Package className="w-4 h-4" />
-                  الأصول
-                </Link>
-                <Link
-                  href="/projects"
-                  className="flex items-center gap-2 hover:text-blue-400 transition"
-                >
-                  <FolderOpen className="w-4 h-4" />
-                  المشاريع
-                </Link>
-                <Link
-                  href="/employees"
-                  className="flex items-center gap-2 hover:text-blue-400 transition"
-                >
-                  <Users className="w-4 h-4" />
-                  الموظفين
-                </Link>
-                {user.role === 'admin' && (
-                  <Link
-                    href="/categories"
-                    className="flex items-center gap-2 hover:text-blue-400 transition"
-                  >
-                    <Tags className="w-4 h-4" />
-                    الفئات
-                  </Link>
-                )}
-                {user.role === 'admin' && (
-                  <Link
-                    href="/reports"
-                    className="flex items-center gap-2 hover:text-blue-400 transition"
-                  >
-                    <Users className="w-4 h-4" />
-                    التقارير
-                  </Link>
-                )}
-                {user.role === 'admin' && (
-                  <Link
-                    href="/maintenance"
-                    className="flex items-center gap-2 hover:text-blue-400 transition"
-                  >
-                    <FolderOpen className="w-4 h-4" />
-                    طلبات الصيانة
-                  </Link>
-                )}
-                {user.role === 'admin' && (
-                  <Link
-                    href="/users"
-                    className="flex items-center gap-2 hover:text-blue-400 transition"
-                  >
-                    <Users className="w-4 h-4" />
-                    المستخدمين
-                  </Link>
-                )}
-              </>
-            )}
+  const allowedNavItems = navItems.filter(item => item.roles.includes(user.role));
+
+  return (
+    <>
+      {/* Top Bar with Sidebar Toggle Button */}
+      <header className="bg-slate-900 text-white shadow-md print:hidden sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            
+            {/* Right side: Hamburger button + Logo */}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setIsOpen(true)}
+                className="p-2.5 rounded-xl bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 transition-all flex items-center gap-2 border border-slate-700/60 font-medium"
+                aria-label="فتح القائمة الجانبية"
+              >
+                <Menu className="w-5 h-5 text-blue-400" />
+                <span className="hidden sm:inline text-sm font-bold">القائمة</span>
+              </button>
+
+              <Link href="/dashboard" className="text-xl font-bold flex items-center gap-2 pr-2 text-white hover:opacity-90 transition">
+                <div className="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                  <Package className="w-5 h-5" />
+                </div>
+                <span className="tracking-wide">نظام العهد</span>
+              </Link>
+            </div>
+
+            {/* Left side: User status & Logout */}
+            <div className="flex items-center gap-4">
+              <div className="hidden sm:flex flex-col text-left">
+                <span className="text-sm font-bold text-slate-100">{user.fullName}</span>
+                <span className="text-xs text-blue-400 font-medium">
+                  {user.role === 'admin' ? 'مدير النظام' : user.role === 'site_manager' ? 'مدير مشروع' : 'مستخدم'}
+                </span>
+              </div>
+
+              <button
+                onClick={logout}
+                className="flex items-center gap-2 bg-red-600/90 hover:bg-red-600 text-white px-3.5 py-2 rounded-xl text-sm font-bold transition-all shadow-sm shadow-red-600/20"
+                title="تسجيل الخروج"
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="hidden sm:inline">تسجيل الخروج</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </header>
+
+      {/* Backdrop Overlay */}
+      {isOpen && (
+        <div
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs transition-opacity print:hidden"
+        />
+      )}
+
+      {/* Right Sidebar Drawer */}
+      <aside
+        className={`fixed top-0 right-0 bottom-0 z-50 w-72 bg-slate-900 text-slate-100 shadow-2xl flex flex-col transition-transform duration-300 ease-in-out print:hidden border-l border-slate-800 ${
+          isOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+        dir="rtl"
+      >
+        {/* Sidebar Header */}
+        <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shadow-blue-600/30">
+              <Package className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="font-bold text-base text-white">إدارة العهد والأصول</h2>
+              <p className="text-xs text-slate-400 font-medium">القائمة الرئيسية</p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            {user && (
-              <div className="hidden md:flex items-center gap-4">
-                <span className="text-sm text-gray-300">{user.fullName}</span>
-                <button
-                  onClick={logout}
-                  className="flex items-center gap-2 bg-red-600 px-4 py-2 rounded hover:bg-red-700 transition"
-                >
-                  <LogOut className="w-4 h-4" />
-                  تسجيل الخروج
-                </button>
-              </div>
-            )}
-            <button className="md:hidden" onClick={() => setIsOpen(!isOpen)}>
-              <Menu className="w-6 h-6" />
-            </button>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
+            aria-label="إغلاق القائمة"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* User Info Card inside Sidebar */}
+        <div className="p-4 mx-4 mt-4 bg-slate-800/60 border border-slate-700/50 rounded-2xl flex items-center justify-between">
+          <div className="flex items-center gap-3 overflow-hidden">
+            <div className="w-9 h-9 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-sm shrink-0 border border-blue-500/30">
+              {user.fullName?.charAt(0) || 'U'}
+            </div>
+            <div className="overflow-hidden">
+              <p className="text-sm font-bold text-white truncate">{user.fullName}</p>
+              <p className="text-xs text-blue-400 truncate">
+                {user.role === 'admin' ? 'مدير النظام' : user.role === 'site_manager' ? 'مدير مشروع' : 'مستخدم'}
+              </p>
+            </div>
           </div>
         </div>
 
-        {isOpen && user && (
-          <div className="md:hidden pb-4 flex flex-col gap-2">
-            <div className="flex items-center justify-between px-2 py-3 border-b border-gray-700 mb-2">
-              <span className="text-sm text-gray-300 font-medium">{user.fullName}</span>
-              <button
-                onClick={logout}
-                className="flex items-center gap-2 bg-red-600 px-3 py-1.5 text-sm rounded hover:bg-red-700 transition"
+        {/* Navigation Links */}
+        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+          <p className="px-3 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">التنقل السريع</p>
+          
+          {allowedNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setIsOpen(false)}
+                className={`flex items-center justify-between px-3.5 py-3 rounded-xl font-bold text-sm transition-all group ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                }`}
               >
-                <LogOut className="w-4 h-4" />
-                خروج
-              </button>
-            </div>
-            <Link href="/dashboard" className="block px-2 py-2 hover:bg-gray-800 rounded">
-              الرئيسية
-            </Link>
-            <Link href="/assets" className="block px-2 py-2 hover:bg-gray-800 rounded">
-              الأصول
-            </Link>
-            <Link href="/projects" className="block px-2 py-2 hover:bg-gray-800 rounded">
-              المشاريع
-            </Link>
-            <Link href="/employees" className="block px-2 py-2 hover:bg-gray-800 rounded">
-              الموظفين
-            </Link>
-            {user.role === 'admin' && (
-              <Link href="/categories" className="block px-2 py-2 hover:bg-gray-800 rounded">
-                الفئات
+                <div className="flex items-center gap-3">
+                  <Icon className={`w-5 h-5 transition-transform group-hover:scale-110 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-blue-400'}`} />
+                  <span>{item.label}</span>
+                </div>
+                <ChevronRight className={`w-4 h-4 transition-transform ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-hover:-translate-x-1'}`} />
               </Link>
-            )}
-            {user.role === 'admin' && (
-              <Link href="/reports" className="block px-2 py-2 hover:bg-gray-800 rounded">
-                التقارير
-              </Link>
-            )}
-            {user.role === 'admin' && (
-              <Link href="/maintenance" className="block px-2 py-2 hover:bg-gray-800 rounded">
-                طلبات الصيانة
-              </Link>
-            )}
-            {user.role === 'admin' && (
-              <Link href="/users" className="block px-2 py-2 hover:bg-gray-800 rounded">
-                المستخدمين
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
-    </nav>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar Footer */}
+        <div className="p-4 border-t border-slate-800 bg-slate-950/40">
+          <button
+            onClick={() => {
+              setIsOpen(false);
+              logout();
+            }}
+            className="w-full flex items-center justify-center gap-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-600/30 py-2.5 rounded-xl font-bold text-sm transition-all"
+          >
+            <LogOut className="w-4 h-4" />
+            تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }
+

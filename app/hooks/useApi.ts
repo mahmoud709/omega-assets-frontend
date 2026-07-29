@@ -98,6 +98,53 @@ export const useDeleteAsset = () => {
   });
 };
 
+export const useBulkDeleteAssets = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await api.post('/assets/bulk-delete', { ids });
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+    },
+  });
+};
+
+export const useReorderAssets = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (items: any[]) => {
+      try {
+        const response = await api.post('/assets/reorder', { items });
+        return response.data;
+      } catch (err: any) {
+        if (err?.response?.status === 404) {
+          const response = await api.put('/assets/reorder', { items });
+          return response.data;
+        }
+        throw err;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+    },
+  });
+};
+
+export const useDuplicateAssets = (enabled = false) => {
+  return useQuery({
+    queryKey: ['assets', 'duplicates'],
+    queryFn: async () => {
+      const response = await api.get('/assets/duplicates');
+      return response.data;
+    },
+    enabled,
+  });
+};
+
+
+
 export const useProjects = (page = 1, limit = 20) => {
   return useQuery({
     queryKey: ['projects', page, limit],
@@ -208,14 +255,15 @@ export const useDeleteCategory = () => {
   });
 };
 
-export const useCustodyHistory = (assetId: string) => {
+export const useCustodyHistory = (assetId?: string, page = 1, limit = 50) => {
   return useQuery({
-    queryKey: ['custody', assetId],
+    queryKey: ['custody', assetId || 'all', page, limit],
     queryFn: async () => {
-      const response = await api.get(`/custody/history/${assetId}`);
+      const id = assetId || 'all';
+      const response = await api.get(`/custody/history/${id}?page=${page}&limit=${limit}`);
       return response.data;
     },
-    enabled: !!assetId,
+    enabled: true,
   });
 };
 
@@ -232,6 +280,21 @@ export const useTransferCustody = () => {
     },
   });
 };
+
+export const useBulkTransferCustody = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { assetIds: string[]; toProjectId?: string; toUserName?: string; toUserId?: string; notes?: string }) => {
+      const response = await api.post('/custody/bulk-transfer', data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['custody'] });
+    },
+  });
+};
+
 
 export const useWithdrawAsset = () => {
   const queryClient = useQueryClient();
