@@ -406,10 +406,10 @@ export default function CrossProjectMatrixReportPage() {
                     ? 'bg-emerald-600 text-white border-emerald-600' 
                     : 'border-blue-300 text-blue-800 bg-blue-50 hover:bg-blue-100'
                 }`}
-                title="نسخ رابط التقرير الحي للمدير"
+                title="نسخ رابط التقرير "
               >
                 {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5 text-blue-600" />}
-                {copiedLink ? 'تم نسخ الرابط الحى!' : 'نسخ رابط التقرير الحي للمدير 🔗'}
+                {copiedLink ? 'تم نسخ الرابط !' : 'نسخ رابط التقرير 🔗'}
               </Button>
 
               <Button
@@ -626,14 +626,14 @@ export default function CrossProjectMatrixReportPage() {
                     <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white px-5 py-3 flex flex-wrap justify-between items-center gap-2 border-b border-slate-700">
                       <div className="flex items-center gap-2.5 font-black text-sm">
                         <Layers className="w-4 h-4 text-blue-400" />
-                        <span>{sec.categoryName}</span>
-                        <span className="text-xs bg-slate-800/80 text-blue-300 border border-slate-700 px-2 py-0.5 rounded-full font-bold">
-                          .{sec.sectionIndex}
+                        <span className="text-xs bg-blue-900/60 text-blue-300 border border-blue-700/60 px-2 py-0.5 rounded-full font-bold">
+                          {sec.sectionIndex}
                         </span>
+                        <span>{sec.categoryName}</span>
                       </div>
-                      <div className="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
+                      {/* <div className="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
                         إجمالي أصناف القسم: <span className="text-white font-extrabold text-sm">{sec.totalQuantity}</span>
-                      </div>
+                      </div> */}
                     </div>
 
                     {/* Matrix Table */}

@@ -126,8 +126,8 @@ export function getCanonicalItemName(name: string): string {
   if (/قامة/.test(lower)) {
     return 'قامة مساحية';
   }
-  if (/توتال|توتل|سوكيا|محطة مساحية/.test(lower) && !/حامل|بطارية|شاحن/.test(lower)) {
-    return 'جهاز محطة متكاملة (Total Station)';
+  if (/توتال|توتل|سوكيا|محطة مساحية|محطة متكاملة/.test(lower) && !/حامل|بطارية|شاحن/.test(lower)) {
+    return 'أجهزة توتال';
   }
 
   // 5. HVAC & Site Appliances
