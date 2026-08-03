@@ -497,7 +497,8 @@ export function generateMatrixColoredHTMLExcel(
   `;
 
   // Signatures
-  const sigs = signatories && signatories.length > 0 ? signatories : [{ name: '', title: '' }];
+  const hasSignatures = signatories && signatories.length > 0;
+  const sigs = hasSignatures ? signatories : [];
   let sigHeaderCells = '';
   let sigNameCells = '';
   let sigTitleCells = '';
@@ -882,18 +883,18 @@ export function generateMatrixPrintablePDFHTML(
   }
   
   .signatures-section {
-    margin-top: 20px;
+    margin-top: 24px;
     page-break-inside: avoid;
   }
   .sig-banner {
-    background-color: #F1F5F9 !important;
-    font-weight: 800;
+    background-color: #0F172A !important;
+    color: #FFFFFF !important;
+    font-weight: 900;
     font-size: 12px;
     text-align: center;
-    padding: 6px;
-    border: 1px solid #CBD5E1;
+    padding: 8px;
     border-radius: 6px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
   .sig-grid {
     display: flex;
@@ -902,22 +903,25 @@ export function generateMatrixPrintablePDFHTML(
   }
   .sig-card {
     flex: 1;
-    background: #F8FAFC;
-    border: 1px dashed #CBD5E1;
-    border-radius: 6px;
-    padding: 8px 10px;
-    font-size: 11px;
-    line-height: 1.8;
+    background: #FFFFFF;
+    border: 2px solid #94A3B8;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11.5px;
+    line-height: 2;
+    color: #0F172A;
+    font-weight: 700;
   }
   .sig-badge {
     display: inline-block;
-    background: #E2E8F0;
-    color: #1E293B;
-    font-weight: 700;
-    padding: 1px 6px;
+    background: #DBEAFE;
+    color: #1E40AF;
+    font-weight: 800;
+    padding: 2px 8px;
     border-radius: 4px;
-    margin-bottom: 4px;
-    font-size: 10px;
+    margin-bottom: 6px;
+    font-size: 10.5px;
+    border: 1px solid #BFDBFE;
   }
 </style>
 </head>
@@ -940,12 +944,14 @@ export function generateMatrixPrintablePDFHTML(
     </tr>
   </table>
 
+  ${sigs && sigs.length > 0 ? `
   <div class="signatures-section">
     <div class="sig-banner">قسم التوقيعات والاعتماد الرسمي</div>
     <div class="sig-grid">
       ${sigCardsHTML}
     </div>
   </div>
+  ` : ''}
 
   <script>
     window.onload = function() {

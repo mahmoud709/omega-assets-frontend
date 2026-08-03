@@ -42,6 +42,7 @@ export default function CrossProjectMatrixReportPage() {
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [consolidateItems, setConsolidateItems] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [includeSignatures, setIncludeSignatures] = useState(true);
   const [showSignaturesModal, setShowSignaturesModal] = useState(false);
   const [signatories, setSignatories] = useState<SignatoryItem[]>([
     { name: '', title: 'مسؤول العهد' },
@@ -121,7 +122,7 @@ export default function CrossProjectMatrixReportPage() {
 
   const handleExportColoredExcel = () => {
     try {
-      const htmlString = generateMatrixColoredHTMLExcel(matrixData, signatories);
+      const htmlString = generateMatrixColoredHTMLExcel(matrixData, includeSignatures ? signatories : []);
       const blob = new Blob(['\ufeff' + htmlString], { type: 'application/vnd.ms-excel;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const fileNameDate = new Date().toISOString().split('T')[0];
@@ -140,7 +141,7 @@ export default function CrossProjectMatrixReportPage() {
 
   const handleExportNativeXLSX = () => {
     try {
-      const blob = generateMatrixNativeXLSXBlob(matrixData, signatories);
+      const blob = generateMatrixNativeXLSXBlob(matrixData, includeSignatures ? signatories : []);
       const url = URL.createObjectURL(blob);
       const fileNameDate = new Date().toISOString().split('T')[0];
       const link = document.createElement('a');
@@ -158,7 +159,7 @@ export default function CrossProjectMatrixReportPage() {
 
   const handlePrintPDF = () => {
     try {
-      const pdfHTML = generateMatrixPrintablePDFHTML(matrixData, signatories);
+      const pdfHTML = generateMatrixPrintablePDFHTML(matrixData, includeSignatures ? signatories : []);
       const printWin = window.open('', '_blank');
       if (printWin) {
         printWin.document.write(pdfHTML);
@@ -213,66 +214,93 @@ export default function CrossProjectMatrixReportPage() {
               </button>
             </div>
 
-            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-              {signatories.map((sig, idx) => (
-                <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 relative group">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                      الموقع {idx + 1}
-                    </span>
-                    {signatories.length > 1 && (
-                      <button
-                        onClick={() => setSignatories(signatories.filter((_, i) => i !== idx))}
-                        className="text-red-500 hover:text-red-700 text-xs flex items-center gap-1 font-bold"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        حذف
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">الاسم</label>
-                      <input
-                        type="text"
-                        value={sig.name}
-                        placeholder="اسم المسؤول..."
-                        onChange={(e) => {
-                          const next = [...signatories];
-                          next[idx].name = e.target.value;
-                          setSignatories(next);
-                        }}
-                        className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">المسمى الوظيفي</label>
-                      <input
-                        type="text"
-                        value={sig.title}
-                        placeholder="المسمى الوظيفي..."
-                        onChange={(e) => {
-                          const next = [...signatories];
-                          next[idx].title = e.target.value;
-                          setSignatories(next);
-                        }}
-                        className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {signatories.length < 5 && (
-                <button
-                  onClick={() => setSignatories([...signatories, { name: '', title: '' }])}
-                  className="w-full py-2.5 border-2 border-dashed border-slate-300 text-slate-600 hover:border-blue-500 hover:text-blue-600 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                >
-                  <Plus className="w-4 h-4" />
-                  إضافة موقع / معتمد آخر
-                </button>
-              )}
+            {/* Enable/Disable Toggle */}
+            <div className="flex items-center justify-between p-3.5 bg-slate-100 rounded-xl border border-slate-200 mb-4">
+              <div>
+                <p className="text-xs font-bold text-slate-800">تفعيل قسم التوقيعات والاعتمادات</p>
+                <p className="text-[11px] text-slate-500 font-medium">إظهار أو إخفاء مربع التوقيعات الرسمية في أسفل التقرير والـ PDF</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIncludeSignatures(!includeSignatures)}
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                  includeSignatures ? 'bg-emerald-600' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                    includeSignatures ? '-translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
+
+            {includeSignatures ? (
+              <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
+                {signatories.map((sig, idx) => (
+                  <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 relative group">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                        الموقع {idx + 1}
+                      </span>
+                      {signatories.length > 1 && (
+                        <button
+                          onClick={() => setSignatories(signatories.filter((_, i) => i !== idx))}
+                          className="text-red-500 hover:text-red-700 text-xs flex items-center gap-1 font-bold"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          حذف
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">الاسم</label>
+                        <input
+                          type="text"
+                          value={sig.name}
+                          placeholder="اسم المسؤول..."
+                          onChange={(e) => {
+                            const next = [...signatories];
+                            next[idx].name = e.target.value;
+                            setSignatories(next);
+                          }}
+                          className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">المسمى الوظيفي</label>
+                        <input
+                          type="text"
+                          value={sig.title}
+                          placeholder="المسمى الوظيفي..."
+                          onChange={(e) => {
+                            const next = [...signatories];
+                            next[idx].title = e.target.value;
+                            setSignatories(next);
+                          }}
+                          className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {signatories.length < 5 && (
+                  <button
+                    onClick={() => setSignatories([...signatories, { name: '', title: '' }])}
+                    className="w-full py-2.5 border-2 border-dashed border-slate-300 text-slate-600 hover:border-blue-500 hover:text-blue-600 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    إضافة موقع / معتمد آخر
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="p-6 text-center text-slate-500 bg-slate-50 rounded-xl border border-slate-200 font-bold text-xs">
+                🚫 قسم التوقيعات والاعتماد ملغى ومخفي حالياً من التقرير والتصدير.
+              </div>
+            )}
 
             <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
               <Button
@@ -510,91 +538,67 @@ export default function CrossProjectMatrixReportPage() {
                     {isSelected ? <CheckSquare className="w-3 h-3 text-white" /> : <Square className="w-3 h-3 text-slate-400" />}
                   </button>
                 );
-              })}
-            </div>
-          </CardBody>
-        </Card>
-
-        {/* Live Matrix Sheet Preview (Designed to match the user's Excel sheet) */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          
-          {/* Executive Company Header Banner */}
-          <div className="bg-[#1B365D] text-white p-5 text-center border-b border-slate-800">
-            <h2 className="text-2xl font-black tracking-wide text-white mb-1">
-              شركة أوميجا للمقاولات والتجارة
-            </h2>
-            <p className="text-sm font-bold text-blue-200">
-              قسم إدارة الأصول والعهد &mdash; تقرير الحصر الشامل لكل المعدات والأصول بجميع المواقع والمشاريع
-            </p>
-            <div className="mt-2 text-xs text-blue-100/80 bg-blue-950/40 inline-block px-4 py-1 rounded-full border border-blue-800/60 font-medium">
-              تاريخ إعداد التقرير: {matrixData.reportDate} | المواقع المشمولة: {matrixData.includedProjectsText}
-            </div>
           </div>
 
-          {/* Matrix Tables by Category */}
-          <div className="overflow-x-auto">
+          <div className="p-6">
             {filteredSections.length > 0 ? (
-              <div className="p-4 space-y-6">
-                {filteredSections.map((section) => (
-                  <div key={section.categoryId} className="border border-slate-300 rounded-xl overflow-hidden shadow-xs">
+              <div className="space-y-8">
+                {filteredSections.map((sec) => (
+                  <div key={sec.categoryId} className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                     
-                    {/* Category Banner Bar */}
-                    <div className="bg-slate-200 text-slate-900 px-4 py-2.5 font-extrabold text-sm border-b border-slate-300 flex items-center justify-between">
-                      <span className="text-base font-black text-slate-800">
-                        {section.categoryName}
-                      </span>
-                      <span className="bg-blue-100 text-blue-900 px-3 py-0.5 rounded-md text-xs font-black border border-blue-300">
-                        إجمالي القسم: {section.totalQuantity} .{section.sectionIndex}
-                      </span>
+                    {/* Category Section Banner Header */}
+                    <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white px-5 py-3 flex flex-wrap justify-between items-center gap-2 border-b border-slate-700">
+                      <div className="flex items-center gap-2.5 font-black text-sm">
+                        <Layers className="w-4 h-4 text-blue-400" />
+                        <span>{sec.categoryName}</span>
+                        <span className="text-xs bg-slate-800/80 text-blue-300 border border-slate-700 px-2 py-0.5 rounded-full font-bold">
+                          .{sec.sectionIndex}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
+                        إجمالي أصناف القسم: <span className="text-white font-extrabold text-sm">{sec.totalQuantity}</span>
+                      </div>
                     </div>
 
                     {/* Matrix Table */}
-                    <table className="w-full border-collapse text-right text-xs">
+                    <table className="w-full text-xs text-right border-collapse">
                       <thead>
-                        <tr className="bg-[#1B365D] text-white">
-                          <th className="py-2.5 px-3 text-center font-bold border-l border-blue-900 w-12 text-white">م</th>
-                          <th className="py-2.5 px-4 font-bold border-l border-blue-900 min-w-[240px] text-white">اسم الصنف / المعدة</th>
-                          <th className="py-2.5 px-3 text-center font-black border-l border-blue-900 w-32 bg-[#172E50] text-blue-200">
+                        <tr className="bg-slate-900 text-white font-bold text-[11px] border-b border-slate-800">
+                          <th className="py-3 px-3 text-center border-l border-slate-800 w-12">م</th>
+                          <th className="py-3 px-4 text-right border-l border-slate-800">اسم الصنف / المعدة</th>
+                          <th className="py-3 px-3 text-center border-l border-slate-800 bg-blue-950/80 text-blue-200 font-extrabold w-36">
                             الإجمالي بكل المواقع
                           </th>
                           {matrixData.projects.map((proj) => (
-                            <th 
-                              key={proj.id} 
-                              className="py-2.5 px-3 text-center font-bold border-l border-blue-900 min-w-[100px] text-white"
-                            >
+                            <th key={proj.id} className="py-3 px-3 text-center border-l border-slate-800 min-w-[110px]">
                               {proj.name}
                             </th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {section.items.map((item) => (
-                          <tr 
-                            key={item.itemIndex} 
-                            className="hover:bg-blue-50/50 transition-colors group"
-                          >
-                            <td className="py-2 px-3 text-center font-bold text-slate-500 bg-slate-50 border-l border-slate-200">
+                      <tbody className="divide-y divide-slate-200 bg-white">
+                        {sec.items.map((item, idx) => (
+                          <tr key={item.key} className="hover:bg-slate-50 transition-colors">
+                            <td className="py-2.5 px-3 text-center border-l border-slate-200 font-medium text-slate-500 bg-slate-50/50">
                               {item.itemIndex}
                             </td>
-                            <td className="py-2 px-4 font-bold text-slate-800 border-l border-slate-200">
+                            <td className="py-2.5 px-4 border-l border-slate-200 font-bold text-slate-800">
                               {item.itemName}
                             </td>
-                            <td className="py-2 px-3 text-center font-black text-blue-700 bg-blue-50/70 border-l border-slate-200 text-sm">
+                            <td className="py-2.5 px-3 text-center border-l border-slate-200 font-black text-blue-700 bg-blue-50/60 text-xs">
                               {item.totalQuantity}
                             </td>
                             {matrixData.projects.map((proj) => {
                               const qty = item.quantitiesByProject[proj.id];
+                              const hasQty = qty && qty > 0;
                               return (
                                 <td 
                                   key={proj.id} 
-                                  title={qty && qty > 0 ? `${item.itemName} — ${proj.name}: ${qty} قطعة` : ''}
-                                  className={`py-2 px-3 text-center border-l border-slate-200 text-xs transition-colors ${
-                                    qty && qty > 0 
-                                      ? 'font-bold text-slate-900 bg-white hover:bg-amber-100 cursor-help' 
-                                      : 'text-slate-300 font-normal bg-slate-50/30'
+                                  className={`py-2.5 px-3 text-center border-l border-slate-200 font-bold text-xs ${
+                                    hasQty ? 'text-slate-900 bg-white' : 'text-slate-300 bg-slate-50/30'
                                   }`}
                                 >
-                                  {qty && qty > 0 ? qty : ''}
+                                  {hasQty ? qty : '-'}
                                 </td>
                               );
                             })}
@@ -606,26 +610,37 @@ export default function CrossProjectMatrixReportPage() {
                   </div>
                 ))}
 
-
-
                 {/* Signatures Block Preview */}
-                <div className="mt-8 pt-4 border-t border-slate-200">
-                  <div className="bg-slate-100 text-slate-800 font-bold text-xs text-center py-2 rounded-lg border border-slate-200 mb-4">
-                    قسم التوقيعات والاعتماد الرسمي
+                {includeSignatures && (
+                  <div className="mt-8 pt-4 border-t border-slate-300">
+                    <div className="bg-slate-900 text-white font-black text-xs text-center py-2.5 rounded-xl shadow-xs mb-4">
+                      قسم التوقيعات والاعتماد الرسمي
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {signatories.map((sig, idx) => (
+                        <div key={idx} className="bg-white border-2 border-slate-300 rounded-xl p-4 text-xs space-y-2.5 text-slate-900 shadow-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-black text-blue-900 bg-blue-100 px-2.5 py-0.5 rounded-md border border-blue-200">
+                              الموقع {idx + 1}
+                            </span>
+                          </div>
+                          <div className="text-slate-800 font-bold">
+                            <span className="text-slate-500 font-semibold">الاسم: </span>
+                            {sig.name || '...................................'}
+                          </div>
+                          <div className="text-slate-800 font-bold">
+                            <span className="text-slate-500 font-semibold">الوظيفة: </span>
+                            {sig.title || '...................................'}
+                          </div>
+                          <div className="text-slate-800 font-bold">
+                            <span className="text-slate-500 font-semibold">التوقيع: </span>
+                            ...................................
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {signatories.map((sig, idx) => (
-                      <div key={idx} className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-4 text-xs space-y-2">
-                        <span className="text-[11px] font-bold text-slate-500 bg-slate-200 px-2 py-0.5 rounded">
-                          الموقع {idx + 1}
-                        </span>
-                        <div><b>الاسم:</b> {sig.name || '...................................'}</div>
-                        <div><b>الوظيفة:</b> {sig.title || '...................................'}</div>
-                        <div><b>التوقيع:</b> ...................................</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                )}
 
               </div>
             ) : (
