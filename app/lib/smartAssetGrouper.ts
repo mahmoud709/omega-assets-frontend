@@ -14,9 +14,23 @@ export const SMART_CATEGORIES: Record<string, SmartCategory> = {
     bgHex: 'FEF3C7',
     order: 1,
   },
+  LAPTOPS: {
+    id: 'COMPUTERS',
+    name: 'قسم أجهزة الكمبيوتر واللابتوب والشاشات',
+    color: 'text-blue-700 bg-blue-50 border-blue-200',
+    bgHex: 'DBEAFE',
+    order: 2,
+  },
+  DESKTOPS: {
+    id: 'COMPUTERS',
+    name: 'قسم أجهزة الكمبيوتر واللابتوب والشاشات',
+    color: 'text-blue-700 bg-blue-50 border-blue-200',
+    bgHex: 'DBEAFE',
+    order: 2,
+  },
   COMPUTERS: {
     id: 'COMPUTERS',
-    name: 'قسم أجهزة اللابتوب والكمبيوتر',
+    name: 'قسم أجهزة الكمبيوتر واللابتوب والشاشات',
     color: 'text-blue-700 bg-blue-50 border-blue-200',
     bgHex: 'DBEAFE',
     order: 2,
@@ -26,70 +40,70 @@ export const SMART_CATEGORIES: Record<string, SmartCategory> = {
     name: 'قسم أجهزة الشبكات',
     color: 'text-violet-700 bg-violet-50 border-violet-200',
     bgHex: 'EDE9FE',
-    order: 3,
+    order: 4,
   },
   PRINTERS_IT: {
     id: 'PRINTERS_IT',
     name: 'قسم الطابعات ووسائط التخزين',
     color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
     bgHex: 'E0E7FF',
-    order: 4,
+    order: 5,
   },
   HVAC: {
     id: 'HVAC',
     name: 'قسم أجهزة التكييف والتبريد والتهوية',
     color: 'text-cyan-700 bg-cyan-50 border-cyan-200',
     bgHex: 'CFFAFE',
-    order: 5,
+    order: 6,
   },
   SCAFFOLDING: {
     id: 'SCAFFOLDING',
     name: 'قسم السقالات والشدات المعدنية والمستلزمات',
     color: 'text-orange-700 bg-orange-50 border-orange-200',
     bgHex: 'FFEDD5',
-    order: 6,
+    order: 7,
   },
   HEAVY_EQUIPMENT: {
     id: 'HEAVY_EQUIPMENT',
     name: 'قسم المعدات والآلات والعدد الميكانيكية والكهربائية',
     color: 'text-amber-800 bg-amber-100/50 border-amber-300',
     bgHex: 'FEF3C7',
-    order: 7,
+    order: 8,
   },
   FURNITURE: {
     id: 'FURNITURE',
     name: 'قسم الأثاث والتجهيزات المكتبية',
     color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
     bgHex: 'D1FAE5',
-    order: 8,
+    order: 9,
   },
   APPLIANCES: {
     id: 'APPLIANCES',
     name: 'قسم تجهيزات الموقع',
     color: 'text-teal-700 bg-teal-50 border-teal-200',
     bgHex: 'CCFBF1',
-    order: 9,
+    order: 10,
   },
   VEHICLES: {
     id: 'VEHICLES',
     name: 'قسم السيارات والمركبات والمعدات الثقيلة',
     color: 'text-purple-700 bg-purple-50 border-purple-200',
     bgHex: 'F3E8FF',
-    order: 10,
+    order: 11,
   },
   SAFETY: {
     id: 'SAFETY',
     name: 'قسم مهمات السلامة وأدوات الوقاية',
     color: 'text-rose-700 bg-rose-50 border-rose-200',
     bgHex: 'FFE4E6',
-    order: 11,
+    order: 12,
   },
   OTHER: {
     id: 'OTHER',
     name: 'قسم أصول ومهمات متنوعة',
     color: 'text-slate-700 bg-slate-50 border-slate-200',
     bgHex: 'F1F5F9',
-    order: 12,
+    order: 13,
   },
 };
 
@@ -107,70 +121,86 @@ const CATEGORY_RULES: KeywordRule[] = [
     keywords: ['ميزان', 'قامة', 'حامل ميزان', 'حامل الخشبي', 'حامل ألومنيوم', 'حامل ثلاثي', 'شريط قياس', 'بوصلة', 'مسطرة مساحة', 'توتال', 'توتل', 'سوكيا', 'تودوليت', 'ثيودوليت', 'توداليت', 'gps', 'جي بي اس', 'ليزر', 'كاميرا مساحة', 'محطة مساحية', 'تارجت', 'بريزم', 'ميني بريزم', 'برزم', 'ميني برزم', 'شاحن بطارية', 'بطارية توتال'],
   },
 
-  // 2. Computers & Laptops only
+  // 2. Laptops Only
   {
-    categoryId: 'COMPUTERS',
-    subGroup: 'أجهزة اللابتوب والكمبيوتر',
-    keywords: ['كمبيوتر', 'حاسب', 'لاب', 'لابتوب', 'laptop', 'pc', 'بي سي', 'ورstation', 'workstation', 'آيباد', 'ipad', 'تابلت', 'tablet', 'شاشة كمبيوتر', 'ماوس', 'كيبورد', 'zbook', 'thinkpad', 'elitebook', 'precision', 'lenovo', 'dell', 'acer', 'macbook', 'hp i7', 'hp i5', 'hp i3', 'hp zbook', 'hp elitebook'],
+    categoryId: 'LAPTOPS',
+    subGroup: 'أجهزة اللابتوب',
+    keywords: [
+      'لاب توب', 'لابتوب', 'لاب', 'laptop', 'macbook', 'zbook', 'thinkpad', 
+      'elitebook', 'latitude', 'precision', 'notebook', 'نوت بوك', 
+      'hp zbook', 'hp elitebook', 'dell 7530', 'dell presion', 'lenovo laptop'
+    ],
   },
 
-  // 3. Networking Equipment
+  // 3. Desktop PCs & Monitors
+  {
+    categoryId: 'DESKTOPS',
+    subGroup: 'أجهزة الكمبيوتر والديسكتوب والشاشات',
+    keywords: [
+      'دسك توب', 'ديسك توب', 'دسك', 'ديسك', 'desktop', 'كمبيوتر', 'حاسب', 
+      'pc', 'بي سي', 'كيسه', 'كيسة', 'كيس', 'case', 'workstation', 'ورstation', 
+      'شاشة كمبيوتر', 'شاشه كمبيوتر', 'شاشه', 'شاشة', 'monitor', 'ماوس', 'كيبورد',
+      'optiplex', 'prodesk', 'elitedesk', 'كيسه shared'
+    ],
+  },
+
+  // 4. Networking Equipment
   {
     categoryId: 'NETWORKING',
     subGroup: 'أجهزة الشبكات',
     keywords: ['راوتر', 'رواتر', 'سويتش', 'switch', 'اكسس بوانت', 'اكسيس بوينت', 'access point', 'tp-link', 'tplink', 'tl-wr840n'],
   },
 
-  // 4. Printers, Storage & IT
+  // 5. Printers, Storage & IT
   {
     categoryId: 'PRINTERS_IT',
     subGroup: 'الطابعات ووسائط التخزين',
     keywords: ['طابعة', 'طابعه', 'printer', 'ماسح', 'سكانر', 'scanner', 'حبر', 'احبار', 'فاكس', 'فلاش', 'فلاشه', 'فلاشة', 'هارد', 'سيرفر', 'يو بي إس', 'ups', 'مثبت كهرباء', 'مثبت تيار', 'مثبت جهد', 'ماكينة تصوير', 'ماكينه تصوير', 'مكنة تصوير', 'مكنه تصوير', 'ماكنبه تصوير', 'ماكنة تصوير', 'الة تصوير', 'آلة تصوير'],
   },
 
-  // 5. HVAC & Air Conditioners
+  // 6. HVAC & Air Conditioners
   {
     categoryId: 'HVAC',
     subGroup: 'أجهزة التكييف والتبريد',
     keywords: ['تكييف', 'تكييفات', 'مكيف', 'مكيفات', 'تكييف كاريير', 'تكييف شارب', 'تكييف lg', 'كولدير', 'مبرد ماء', 'مبرد مياه', 'مروحة', 'مروحه', 'مراوح', 'تهوية', 'سخان مياه', 'سخان'],
   },
 
-  // 5. Scaffolding & Formwork
+  // 7. Scaffolding & Formwork
   {
     categoryId: 'SCAFFOLDING',
     subGroup: 'السقالات والشدات',
     keywords: ['سقالة', 'سقالات', 'شدة', 'كلبس', 'ماسورة سقالة', 'جاك', 'يو هيد', 'صينية سقالة', 'لوح ممر', 'بليتة'],
   },
 
-  // 6. Heavy Equipment & Tools
+  // 8. Heavy Equipment & Tools
   {
     categoryId: 'HEAVY_EQUIPMENT',
     subGroup: 'المعدات والآلات والعدد',
     keywords: ['مولد', 'خلاطة', 'مضخة', 'طلمبة', 'كمبروسر', 'كمبروسور', 'هزاز', 'دكاك', 'كور', 'صاروخ', 'هيلتي', 'ونش', 'شغاط', 'منشار', 'ماكينة لحام', 'شاكوش', 'مرزبة', 'مقص حديد', 'قصاصة', 'عتلة'],
   },
 
-  // 7. Furniture
+  // 9. Furniture
   {
     categoryId: 'FURNITURE',
     subGroup: 'الأثاث والمكاتب',
     keywords: ['مكتب', 'كرسي', 'كراسي', 'دولاب', 'طاولة', 'ترابيزة', 'كنبة', 'انتريه', 'شماعة', 'رفوف', 'سرير'],
   },
 
-  // 8. Site Appliances (Other than HVAC)
+  // 10. Site Appliances (Other than HVAC)
   {
     categoryId: 'APPLIANCES',
     subGroup: 'تجهيزات الموقع',
     keywords: ['ثلاجة', 'ثلاجه', 'كاتل', 'غلاية', 'تليفزيون', 'شاشة تليفزيون', 'ميكروويف', 'بوتاجاز', 'غسالة', 'دفاية', 'دفايه', 'شاشة عرض', 'شاشه عرض', 'تلفزيون'],
   },
 
-  // 9. Vehicles
+  // 11. Vehicles
   {
     categoryId: 'VEHICLES',
     subGroup: 'السيارات والمركبات',
     keywords: ['سيارة', 'عربية', 'اتوبيس', 'ميكروباص', 'لودر', 'حفار', 'جرار', 'مكبس', 'مقطورة', 'شاحنة', 'ونش حركة', 'بيك اب', 'دبابة'],
   },
 
-  // 10. Safety
+  // 12. Safety
   {
     categoryId: 'SAFETY',
     subGroup: 'مهمات السلامة',
@@ -186,6 +216,60 @@ export function classifyAsset(asset: any): { category: SmartCategory; subGroup: 
   const dbCategoryName = (asset.categoryId?.name || asset.categoryId?.path || '').trim().toLowerCase();
   const notes = (asset.notes || '').trim().toLowerCase();
 
+  // 1. High-Priority Direct Asset Name Classification (Name ALWAYS overrides DB category misfilings)
+  if ((/لاب\s*توب|لابتوب|laptop|macbook|zbook|thinkpad|elitebook|latitude|precision|notebook|نوت\s*بوك/.test(assetName) || /\bلاب\b/.test(assetName)) && !/دولاب|قلاب|كلاب/.test(assetName)) {
+    return { category: SMART_CATEGORIES.COMPUTERS, subGroup: 'أجهزة الكمبيوتر واللابتوب والشاشات', matchScore: 200 };
+  }
+
+  if (/دسك\s*توب|ديسك\s*توب|desktop|\bكمبيوتر\b|\bكومبيوتر\b|\bحاسب\b|\bحاسوب\b|\bكيسه\b|\bكيسة\b|\bكيس\b|workstation|optiplex|prodesk|elitedesk|shared dell/.test(assetName) && !/طابعة|طابعه|سويتش|راوتر|شاشة|شاشه/.test(assetName)) {
+    return { category: SMART_CATEGORIES.COMPUTERS, subGroup: 'أجهزة الكمبيوتر واللابتوب والشاشات', matchScore: 200 };
+  }
+
+  if (/شاشة\s*كمبيوتر|شاشه\s*كمبيوتر|\bشاشة\b|\bشاشه\b|monitor/.test(assetName) && !/تليفزيون|تلفزيون|عرض/.test(assetName)) {
+    return { category: SMART_CATEGORIES.COMPUTERS, subGroup: 'أجهزة الكمبيوتر واللابتوب والشاشات', matchScore: 200 };
+  }
+
+  if (/ميزان|قامة|حامل\s*ميزان|توتال|توتل|سوكيا|تودوليت|ثيودوليت|gps|جي\s*بي\s*اس|تارجت|بريزم|برزم/.test(assetName)) {
+    return { category: SMART_CATEGORIES.SURVEY, subGroup: 'أجهزة ومعدات المساحة', matchScore: 200 };
+  }
+
+  if (/اكسيس|أكسيس|access\s*point|سويتش|switch|راوتر|رواتر|روتر|router|tp-link|tplink/.test(assetName)) {
+    return { category: SMART_CATEGORIES.NETWORKING, subGroup: 'أجهزة الشبكات', matchScore: 200 };
+  }
+
+  if (/طابعة|طابعه|printer|ماسح|سكانر|scanner|ماكينة\s*تصوير|ماكينه\s*تصوير|مكنة\s*تصوير|فلاش|فلاشه|فلاشة|هارد|سيرفر|يو\s*بي\s*إس|ups|مثبت\s*كهرباء/.test(assetName)) {
+    return { category: SMART_CATEGORIES.PRINTERS_IT, subGroup: 'الطابعات ووسائط التخزين', matchScore: 200 };
+  }
+
+  if (/تك[يى]?ي?ف|مكيف|كولدير|مبرد\s*ماء|مبرد\s*مياه|مروحة|مروحه|مراوح|شفاط|شفاطات|سخان/.test(assetName)) {
+    return { category: SMART_CATEGORIES.HVAC, subGroup: 'أجهزة التكييف والتبريد والتهوية', matchScore: 200 };
+  }
+
+  if (/سيارة|عربية|اتوبيس|ميكروباص|لودر|حفار|جرار|مقطورة|شاحنة|بيك\s*اب/.test(assetName)) {
+    return { category: SMART_CATEGORIES.VEHICLES, subGroup: 'السيارات والمركبات', matchScore: 200 };
+  }
+
+  if (/سقالة|سقالات|شدة|كلبس|ماسورة\s*سقالة|جاك/.test(assetName)) {
+    return { category: SMART_CATEGORIES.SCAFFOLDING, subGroup: 'السقالات والشدات', matchScore: 200 };
+  }
+
+  if (/مولد|خلاطة|مضخة|طلمبة|كمبروسر|هزاز|دكاك|صاروخ|هيلتي|ونش/.test(assetName)) {
+    return { category: SMART_CATEGORIES.HEAVY_EQUIPMENT, subGroup: 'المعدات والآلات والعدد', matchScore: 200 };
+  }
+
+  if (/مكتب|كرس[يى]|كراس[يى]|دولاب|طاولة|ترابيزة|كنبة|انتريه|شماعة|رفوف|سرير|وحدة\s*أدراج|وحده\s*أدراج|ادراج/.test(assetName)) {
+    return { category: SMART_CATEGORIES.FURNITURE, subGroup: 'الأثاث والمكاتب', matchScore: 200 };
+  }
+
+  if (/خوذة|خوذه|سيفتي|فيست|طفاية|طفايه|أمان|وقاية|وقايه|قناع|كمامة|كمامه|نظارة\s*سلامة|نظاره\s*سلامه|حزام\s*أمان|حزام\s*امان/.test(assetName)) {
+    return { category: SMART_CATEGORIES.SAFETY, subGroup: 'مهمات السلامة وأدوات الوقاية', matchScore: 200 };
+  }
+
+  if (/شعلة|شعله|بوتاجاز|موقد|انبوبة|انبوبه|أنبوبة|أنبوبه|اسطوانة\s*غاز|ثلاجة|ثلاجه|كاتل|غلاية|غلايه|ميكروويف|دفاية|دفايه|قهوة|قهوه|اسبريسو|coffee|كرفان|كرفانات|caravan|حاوية|حاويه/.test(assetName)) {
+    return { category: SMART_CATEGORIES.APPLIANCES, subGroup: 'تجهيزات الموقع', matchScore: 200 };
+  }
+
+  // 2. Secondary Scoring based on combined text (Asset Name + DB Category + Notes)
   const combinedText = `${assetName} ${dbCategoryName} ${notes}`;
 
   let bestMatchCategory: SmartCategory = SMART_CATEGORIES.OTHER;
@@ -203,35 +287,6 @@ export function classifyAsset(asset: any): { category: SmartCategory; subGroup: 
           bestSubGroup = rule.subGroup || 'عام';
         }
       }
-    }
-  }
-
-  // Fallback roots if no explicit keyword matched
-  if (highestScore === 0) {
-    if (/ميزان|قامة|حامل|توتال|تودوليت|قياس|تارجت|بريزم|برزم|شاحن بطارية/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.SURVEY;
-      bestSubGroup = 'أجهزة ومعدات المساحة';
-    } else if (/لاب|كمبيوتر|workstation|pc|zbook|elitebook|thinkpad|lenovo|dell/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.COMPUTERS;
-      bestSubGroup = 'أجهزة اللابتوب والكمبيوتر';
-    } else if (/راوتر|رواتر|سويتش|switch|اكسيس|tp-link/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.NETWORKING;
-      bestSubGroup = 'أجهزة الشبكات';
-    } else if (/طابعة|طابعه|فلاش|سيرفر|تصوير|مثبت/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.PRINTERS_IT;
-      bestSubGroup = 'الطابعات ووسائط التخزين';
-    } else if (/تكييف|مكيف|كولدير|مبرد|مروحة|مروحه|مراوح/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.HVAC;
-      bestSubGroup = 'أجهزة التكييف والتبريد';
-    } else if (/سقالة|شدة|كلبس/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.SCAFFOLDING;
-      bestSubGroup = 'السقالات والشدات';
-    } else if (/مولد|خلاطة|هيلتي|صاروخ|دكاك/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.HEAVY_EQUIPMENT;
-      bestSubGroup = 'المعدات والآلات';
-    } else if (/مكتب|كرسي|دولاب/.test(assetName)) {
-      bestMatchCategory = SMART_CATEGORIES.FURNITURE;
-      bestSubGroup = 'الأثاث والمكاتب';
     }
   }
 

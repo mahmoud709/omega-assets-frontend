@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useProtectedRoute } from '@/app/hooks/useProtected';
 import { useAssets, useProjects, useCategories } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Loading } from '@/app/components';
 import Link from 'next/link';
@@ -23,7 +22,10 @@ import {
   X,
   Plus,
   Trash2,
-  Download
+  Download,
+  Share2,
+  Copy,
+  Check
 } from 'lucide-react';
 import { 
   buildMatrixReportData, 
@@ -34,11 +36,12 @@ import {
 } from '@/app/lib/matrixExportGenerator';
 
 export default function CrossProjectMatrixReportPage() {
-  const { user, isLoading: authLoading } = useProtectedRoute();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('');
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [consolidateItems, setConsolidateItems] = useState(true);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [showSignaturesModal, setShowSignaturesModal] = useState(false);
   const [signatories, setSignatories] = useState<SignatoryItem[]>([
     { name: '', title: 'مسؤول العهد' },
@@ -72,8 +75,9 @@ export default function CrossProjectMatrixReportPage() {
       selectedProjectIds: selectedProjectIds.length > 0 ? selectedProjectIds : undefined,
       companyName: 'شركة أوميجا للمقاولات والتجارة',
       departmentName: 'قسم إدارة الأصول والعهد',
+      consolidateSimilarItems: consolidateItems,
     });
-  }, [allAssets, allProjects, selectedProjectIds]);
+  }, [allAssets, allProjects, selectedProjectIds, consolidateItems]);
 
   // Filter sections and items based on search / category filter
   const filteredSections = useMemo(() => {
@@ -103,7 +107,7 @@ export default function CrossProjectMatrixReportPage() {
       .filter((sec) => sec.items.length > 0);
   }, [matrixData.sections, searchTerm, selectedCategoryFilter]);
 
-  if (authLoading || assetsLoading || projectsLoading) {
+  if (assetsLoading || projectsLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="text-center bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
@@ -178,6 +182,14 @@ export default function CrossProjectMatrixReportPage() {
 
   const selectAllProjects = () => {
     setSelectedProjectIds([]);
+  };
+
+  const handleCopyLink = () => {
+    if (typeof window !== 'undefined') {
+      navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 3000);
+    }
   };
 
   return (
@@ -275,12 +287,11 @@ export default function CrossProjectMatrixReportPage() {
         </div>
       )}
 
-      {/* Header Section */}
-      <div className="bg-white border-b border-slate-200/80 shadow-xs sticky top-16 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+      {/* Top Header Navigation Bar */}
+      <div className="bg-white border-b border-slate-200/80 sticky top-16 z-20 shadow-2xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             
-            {/* Title & Breadcrumbs */}
             <div>
               <div className="flex items-center gap-2 text-xs font-bold text-slate-400 mb-1">
                 <Link href="/reports" className="hover:text-blue-600 transition">التقارير</Link>
@@ -292,16 +303,30 @@ export default function CrossProjectMatrixReportPage() {
                   <Layers className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-black text-slate-900 tracking-tight">تقرير الحصر الشامل لكل المشاريع (Matrix)</h1>
+                  <h1 className="text-2xl font-black text-slate-900 tracking-tight">تقرير الحصر الشامل لكل المشاريع</h1>
                   <p className="text-xs text-slate-500 font-medium">
-                    جدول مصفوفي يوضح كميات ومواقع جميع الأصول والمعدات عبر كافة المشاريع
+                    جدول يوضح كميات ومواقع جميع الأصول والمعدات عبر كافة المشاريع
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Quick Action Export Buttons */}
+            {/* Quick Action Export & Share Buttons */}
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={handleCopyLink}
+                className={`flex items-center gap-1.5 text-xs font-bold transition shadow-xs ${
+                  copiedLink 
+                    ? 'bg-emerald-600 text-white border-emerald-600' 
+                    : 'border-blue-300 text-blue-800 bg-blue-50 hover:bg-blue-100'
+                }`}
+                title="نسخ رابط التقرير الحي للمدير"
+              >
+                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5 text-blue-600" />}
+                {copiedLink ? 'تم نسخ الرابط الحى!' : 'نسخ رابط التقرير الحي للمدير 🔗'}
+              </Button>
+
               <Button
                 variant="secondary"
                 onClick={() => setShowSignaturesModal(true)}
@@ -430,6 +455,20 @@ export default function CrossProjectMatrixReportPage() {
                 </select>
               </div>
 
+              {/* Consolidation Toggle Button */}
+              <button
+                onClick={() => setConsolidateItems(!consolidateItems)}
+                className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-black transition border shrink-0 ${
+                  consolidateItems
+                    ? 'bg-blue-50 text-blue-800 border-blue-300 hover:bg-blue-100 shadow-xs'
+                    : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 shadow-xs'
+                }`}
+                title={consolidateItems ? 'إلغاء التجميع وعرض الأسماء التفصيلية' : 'تفعيل التجميع الذكي للأصناف المتشابهة'}
+              >
+                <Layers className="w-4 h-4 text-blue-600" />
+                <span>{consolidateItems ? 'دمج الأصناف المتمثلة (مُفعّل ⚡)' : 'تفصيل الأسماء الأصلية'}</span>
+              </button>
+
               {/* Refresh */}
               <Button
                 variant="secondary"
@@ -548,9 +587,10 @@ export default function CrossProjectMatrixReportPage() {
                               return (
                                 <td 
                                   key={proj.id} 
-                                  className={`py-2 px-3 text-center border-l border-slate-200 text-xs ${
+                                  title={qty && qty > 0 ? `${item.itemName} — ${proj.name}: ${qty} قطعة` : ''}
+                                  className={`py-2 px-3 text-center border-l border-slate-200 text-xs transition-colors ${
                                     qty && qty > 0 
-                                      ? 'font-bold text-slate-900 bg-white' 
+                                      ? 'font-bold text-slate-900 bg-white hover:bg-amber-100 cursor-help' 
                                       : 'text-slate-300 font-normal bg-slate-50/30'
                                   }`}
                                 >
@@ -566,29 +606,7 @@ export default function CrossProjectMatrixReportPage() {
                   </div>
                 ))}
 
-                {/* Grand Total Footer Summary Row */}
-                <div className="mt-6 border-2 border-slate-900 rounded-xl overflow-hidden bg-slate-900 text-white">
-                  <table className="w-full border-collapse text-right text-xs">
-                    <tbody>
-                      <tr>
-                        <td className="py-3 px-4 font-black text-sm text-white w-[290px]">
-                          الإجمالي العام لجميع الأصول بكل المواقع
-                        </td>
-                        <td className="py-3 px-3 text-center font-black text-base text-sky-400 bg-blue-950 w-32 border-l border-r border-slate-800">
-                          {matrixData.grandTotalQuantity}
-                        </td>
-                        {matrixData.projects.map((proj) => (
-                          <td 
-                            key={proj.id} 
-                            className="py-3 px-3 text-center font-black text-sm text-sky-300 border-l border-slate-800 min-w-[100px]"
-                          >
-                            {matrixData.grandTotalByProject[proj.id] || 0}
-                          </td>
-                        ))}
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+
 
                 {/* Signatures Block Preview */}
                 <div className="mt-8 pt-4 border-t border-slate-200">

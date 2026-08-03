@@ -54,12 +54,157 @@ function escapeXML(str: any): string {
 }
 
 /**
+ * Normalizes Arabic character variations (ة/ه, أ/إ/آ/ا, ى/ي) for exact string matching
+ */
+export function normalizeArabicPhonetics(str: string): string {
+  if (!str) return '';
+  let res = str.trim().replace(/\s+/g, ' ');
+  // Standardize Alef variations (أ, إ, آ -> ا)
+  res = res.replace(/[أإآ]/g, 'ا');
+  // Standardize trailing haa 'ه' to taa marbouta 'ة'
+  res = res.replace(/(\S)ه\b/g, '$1ة');
+  // Standardize trailing 'ى' to 'ي'
+  res = res.replace(/ى\b/g, 'ي');
+  return res;
+}
+
+/**
+ * Smartly maps item names to standardized, unified canonical names for matrix grouping
+ */
+export function getCanonicalItemName(name: string): string {
+  if (!name) return 'صنف غير محدد';
+  const trimmed = name.trim();
+  const lower = trimmed.toLowerCase();
+  const normalized = normalizeArabicPhonetics(lower);
+
+  // 1. Networking Equipment
+  if (/اكسيس|أكسيس|access point|accesspoint|tl-wr840n/.test(lower) && !/سويتش|switch|راوتر|رواتر/.test(lower)) {
+    return 'أجهزة أكسيس بوينت (Access Point)';
+  }
+  if (/سويتش|switch/.test(lower)) {
+    return 'أجهزة سويتش شبكات (Switch)';
+  }
+  if (/راوتر|رواتر|روتر|router/.test(lower)) {
+    return 'أجهزة راوتر شبكات (Router)';
+  }
+
+  // 2. Storage & Printers
+  if (/فلاش|فلاشه|فلاشة|flash/.test(lower)) {
+    return 'فلاشة تخزين (USB Flash)';
+  }
+  if (/هارديسك|هارد ديسك|هارد ديسك خارجي|هارد خارجي|هارد|hard disk|hdd|ssd/.test(lower) && !/ماكينة|مكينة/.test(lower)) {
+    return 'هارد ديسك / قرص تخزين (Hard Disk)';
+  }
+  if (/طابعة|طابعه|printer/.test(lower)) {
+    return 'طابعة مستندات';
+  }
+  if (/ماكينة تصوير|ماكينه تصوير|مكنة تصوير|مكنه تصوير|آلة تصوير|الة تصوير|ماكنة تصوير/.test(lower)) {
+    return 'ماكينة تصوير مستندات';
+  }
+  if (/مثبت كهرباء|مثبت تيار|مثبت جهد|ups|يو بي إس/.test(lower)) {
+    return 'مثبت تيار / جهاز UPS';
+  }
+
+  // 3. Laptops, PCs & Monitors
+  if ((/لاب\s*توب|لابتوب|laptop|macbook|zbook|thinkpad|elitebook|latitude|precision|notebook|نوت\s*بوك/.test(lower) || /\bلاب\b/.test(lower)) && !/دولاب|قلاب|كلاب/.test(lower)) {
+    return 'جهاز لابتوب (Laptop)';
+  }
+  if (/شاشة|شاشه|شاشات|monitor/.test(lower) && !/تليفزيون|تلفزيون|عرض/.test(lower)) {
+    return 'شاشة كمبيوتر (Monitor)';
+  }
+  if (/دسك\s*توب|ديسك\s*توب|داسك\s*توب|desktop|كمبيوتر|كومبيوتر|حاسب|حاسوب|كيسه|كيسة|كيس|workstation|ورstation|optiplex|prodesk|elitedesk|hp i\d|intel i\d|amd ryzen|shared dell/.test(lower) && !/طابعة|طابعه|سويتش|راوتر/.test(lower)) {
+    return 'جهاز كمبيوتر ديسكتوب (Desktop PC)';
+  }
+
+  // 4. Surveying Equipment
+  if (/ميزان قامة|ميزان زوايا|ميزان دقيق|ميزان/.test(lower) && !/حامل|قامة|شريط/.test(lower)) {
+    return 'ميزان مساحي (Leveling Device)';
+  }
+  if (/حامل ميزان|حامل الخشبي|حامل ألومنيوم|حامل ثلاثي|حامل/.test(lower)) {
+    return 'حامل ميزان ثلاثي';
+  }
+  if (/قامة/.test(lower)) {
+    return 'قامة مساحية';
+  }
+  if (/توتال|توتل|سوكيا|محطة مساحية/.test(lower) && !/حامل|بطارية|شاحن/.test(lower)) {
+    return 'جهاز محطة متكاملة (Total Station)';
+  }
+
+  // 5. HVAC & Site Appliances
+  if (/شعلة|شعله|بوتاجاز|موقد/.test(lower)) {
+    return 'شعلة طهي / بوتاجاز (Gas Burner)';
+  }
+  if (/انبوبة|انبوبه|أنبوبة|أنبوبه|اسطوانة\s*غاز|أسطوانة\s*غاز/.test(lower)) {
+    return 'أنبوبة غاز (Gas Cylinder)';
+  }
+  if (/تك[يى]?ي?ف|مكيف/.test(lower) && !/مبرد|مروحة/.test(lower)) {
+    return 'أجهزة تكييف الهواء (Air Conditioners)';
+  }
+  if (/كولدير|مبرد ماء|مبرد مياه|مبرد/.test(lower)) {
+    return 'مبرد مياه / كولدير (Water Cooler)';
+  }
+  if (/مروحة|مروحه|مراوح|شفاط/.test(lower)) {
+    return 'مروحة تهوية (Cooling Fan)';
+  }
+  if (/غلاية|غلايه|كاتل/.test(lower)) {
+    return 'غلاية مياه (كاتل)';
+  }
+  if (/قهوة|قهوه|اسبريسو|صانع\s*قهو|صانعة\s*قهو|صانعه\s*قهو|coffee/.test(lower)) {
+    return 'ماكينة صُنع قهوة (Coffee Maker)';
+  }
+  if (/ثلاجة|ثلاجه/.test(lower)) {
+    return 'ثلاجة حفظ أطعمة';
+  }
+  if (/كرفان|كرفانات|caravan|حاوية|حاويه/.test(lower)) {
+    if (/12/.test(lower)) return 'كرفان موقع 12 × 3 متر';
+    if (/9/.test(lower)) return 'كرفان موقع 9 × 3 متر';
+    if (/8/.test(lower)) return 'كرفان موقع 8 × 3 متر';
+    if (/6/.test(lower)) return 'كرفان موقع 6 × 3 متر';
+    if (/4/.test(lower)) return 'كرفان موقع 4 × 3 متر';
+    return 'كرفان موقع (Caravan)';
+  }
+
+  // 6. Tools & Heavy Equipment
+  if (/مولد/.test(lower)) return 'مولد كهربائي (Generator)';
+  if (/خلاطة|خلاطه/.test(lower)) return 'خلاطة خرسانة';
+  if (/كمبروسر|كمبروسور/.test(lower)) return 'كمبروسر هواء';
+  if (/هيلتي/.test(lower)) return 'هيلتي تكسير / ثقب';
+  if (/صاروخ/.test(lower)) return 'صاروخ قطعية / جلخ';
+
+  // 7. Safety Equipment & PPE
+  if (/خوذة|خوذه/.test(lower)) return 'خوذة سلامة / خوذة موقع (Safety Helmet)';
+  if (/فيست/.test(lower)) return 'فيست سلامة / سترة موقع (Safety Vest)';
+  if (/سيفتي|حذاء سلامة|حذاء سلاموه/.test(lower)) return 'حذاء أمان سلامة (Safety Shoes)';
+  if (/طفاية|طفايه/.test(lower)) return 'طفاية حريق (Fire Extinguisher)';
+  if (/حزام أمان|حزام امان/.test(lower)) return 'حزام أمان للارتفاعات';
+
+  // 8. Furniture & Drawers
+  if (/ادراج|أدراج/.test(normalized)) return 'وحدة أدراج';
+  if (/مكتب|مكاتب/.test(lower) && !/كرس[يى]|دولاب/.test(lower)) return 'مكتب عمل / مكتب إداري (Desk)';
+  if (/كرس[يى]|كراس[يى]/.test(lower)) return 'كرسي مكتب / جلوس';
+  if (/ترابيز|طاول/.test(lower)) return 'طاولة / ترابيزة';
+  if (/انتريه|انتريهات|كنب|صوفة|صوفه/.test(lower)) return 'طقم انتريه / كنبة';
+  if (/دولاب/.test(lower)) return 'دولاب حفظ ملفات';
+
+  // Standardize any remaining Arabic word endings (e.g. ة vs ه, أ vs ا)
+  const phoneticNormalized = normalizeArabicPhonetics(trimmed);
+  // Restore common readable header format
+  if (phoneticNormalized.startsWith('وحدة')) {
+    return phoneticNormalized.replace(/^وحدة\s+ادراج/, 'وحدة أدراج');
+  }
+
+  return phoneticNormalized;
+}
+
+/**
  * Normalizes asset names to consolidate similar items if enabled
  */
-export function normalizeItemName(name: string): string {
+export function normalizeItemName(name: string, consolidate: boolean = true): string {
   if (!name) return 'صنف غير محدد';
+  if (consolidate) {
+    return getCanonicalItemName(name);
+  }
   let cleaned = name.trim();
-  // Standardize common Arabic character differences
   cleaned = cleaned.replace(/\s+/g, ' ');
   return cleaned;
 }
@@ -77,11 +222,13 @@ export function buildMatrixReportData(
     departmentName?: string;
     reportDate?: string;
     groupByExactName?: boolean;
+    consolidateSimilarItems?: boolean;
   }
 ): MatrixReportData {
   const companyName = options?.companyName || 'شركة أوميجا للمقاولات والتجارة';
   const departmentName = options?.departmentName || 'قسم إدارة الأصول والعهد';
   const reportDate = options?.reportDate || new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+  const shouldConsolidate = options?.consolidateSimilarItems !== false && !options?.groupByExactName;
 
   // 1. Determine active project columns
   let activeProjects: MatrixProject[] = [];
@@ -157,7 +304,7 @@ export function buildMatrixReportData(
     }
 
     const section = sectionMap.get(catId)!;
-    const itemName = normalizeItemName(asset.name);
+    const itemName = normalizeItemName(asset.name, shouldConsolidate);
     const qty = Number(asset.quantity) || 1;
 
     if (!section.itemsMap.has(itemName)) {
@@ -170,10 +317,13 @@ export function buildMatrixReportData(
     }
 
     const itemRecord = section.itemsMap.get(itemName)!;
-    itemRecord.quantities[pId] = (itemRecord.quantities[pId] || 0) + qty;
+    itemRecord.quantities[pId] = Math.round(((itemRecord.quantities[pId] || 0) + qty + Number.EPSILON) * 1000) / 1000;
     itemRecord.assetIds.push(String(asset._id || asset.systemId));
     if (asset.notes && asset.notes.trim()) itemRecord.notes.add(asset.notes.trim());
   });
+
+  // Helper for float precision cleanup
+  const roundQty = (val: number) => Math.round((val + Number.EPSILON) * 1000) / 1000;
 
   // 3. Transform into sorted sections and rows
   const sortedCategories = Array.from(sectionMap.values()).sort(
@@ -205,9 +355,9 @@ export function buildMatrixReportData(
 
       activeProjects.forEach(proj => {
         const pQty = itemData.quantities[proj.id] || 0;
-        rowTotal += pQty;
-        sectionProjectTotals[proj.id] += pQty;
-        grandTotalByProject[proj.id] += pQty;
+        rowTotal = roundQty(rowTotal + pQty);
+        sectionProjectTotals[proj.id] = roundQty(sectionProjectTotals[proj.id] + pQty);
+        grandTotalByProject[proj.id] = roundQty(grandTotalByProject[proj.id] + pQty);
       });
 
       if (rowTotal > 0) {
@@ -220,8 +370,8 @@ export function buildMatrixReportData(
           notes: Array.from(itemData.notes).join(' | '),
         });
 
-        sectionTotalQty += rowTotal;
-        grandTotalQuantity += rowTotal;
+        sectionTotalQty = roundQty(sectionTotalQty + rowTotal);
+        grandTotalQuantity = roundQty(grandTotalQuantity + rowTotal);
       }
     }
 
