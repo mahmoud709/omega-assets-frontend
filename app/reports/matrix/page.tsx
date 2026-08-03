@@ -55,13 +55,52 @@ export default function CrossProjectMatrixReportPage() {
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [consolidateItems, setConsolidateItems] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [includeSignatures, setIncludeSignatures] = useState(true);
+  const [includeSignatures, setIncludeSignatures] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const urlSig = params.get('signatures');
+      if (urlSig !== null) return urlSig === 'true';
+
+      const storedSession = sessionStorage.getItem('matrixIncludeSignatures');
+      if (storedSession !== null) return storedSession === 'true';
+
+      const storedLocal = localStorage.getItem('matrixIncludeSignatures');
+      if (storedLocal !== null) return storedLocal === 'true';
+    }
+    return false;
+  });
+
   const [showSignaturesModal, setShowSignaturesModal] = useState(false);
-  const [signatories, setSignatories] = useState<SignatoryItem[]>([
-    { name: '', title: 'مسؤول العهد' },
-    { name: '', title: 'مدير إدارة الأصول' },
-    { name: '', title: 'المدير المالي / التنفيذي' },
-  ]);
+  const [signatories, setSignatories] = useState<SignatoryItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      const savedSignatories = sessionStorage.getItem('matrixSignatories') || localStorage.getItem('matrixSignatories');
+      if (savedSignatories) {
+        try {
+          return JSON.parse(savedSignatories);
+        } catch (e) {
+          // ignore error
+        }
+      }
+    }
+    return [
+      { name: '', title: 'مسؤول العهد' },
+      { name: '', title: 'مدير إدارة الأصول' },
+      { name: '', title: 'المدير المالي / التنفيذي' },
+    ];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('matrixIncludeSignatures', String(includeSignatures));
+      localStorage.setItem('matrixIncludeSignatures', String(includeSignatures));
+      sessionStorage.setItem('matrixSignatories', JSON.stringify(signatories));
+      localStorage.setItem('matrixSignatories', JSON.stringify(signatories));
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('signatures', String(includeSignatures));
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, [includeSignatures, signatories]);
 
   // Fetch up to 10000 assets to compute comprehensive matrix accurately
   const { data: assetsData, isLoading: assetsLoading, refetch: refetchAssets } = useAssets(
@@ -200,7 +239,12 @@ export default function CrossProjectMatrixReportPage() {
 
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href);
+      const url = new URL(window.location.href);
+      url.searchParams.set('signatures', String(includeSignatures));
+      if (selectedCategoryFilter) {
+        url.searchParams.set('category', selectedCategoryFilter);
+      }
+      navigator.clipboard.writeText(url.toString());
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 3000);
     }
