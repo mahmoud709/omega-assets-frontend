@@ -38,7 +38,20 @@ import {
 export default function CrossProjectMatrixReportPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('matrixSelectedCategoryFilter') || localStorage.getItem('matrixSelectedCategoryFilter') || '';
+    }
+    return '';
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('matrixSelectedCategoryFilter', selectedCategoryFilter);
+      localStorage.setItem('matrixSelectedCategoryFilter', selectedCategoryFilter);
+    }
+  }, [selectedCategoryFilter]);
+
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [consolidateItems, setConsolidateItems] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);

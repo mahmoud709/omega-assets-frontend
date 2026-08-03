@@ -20,7 +20,18 @@ function AssetsContent() {
   const router = useRouter();
   const [page, setPage] = useState(parseInt(searchParams.get('page') || '1'));
   const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(searchParams.get('category') ? searchParams.get('category')!.split(',').filter(Boolean) : []);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(() => {
+    // Try to get from sessionStorage or localStorage first, then fall back to URL params
+    if (typeof window !== 'undefined') {
+      const stored = sessionStorage.getItem('selectedCategoryIds') || localStorage.getItem('selectedCategoryIds');
+      if (stored) {
+        try {
+          return JSON.parse(stored);
+        } catch (e) {}
+      }
+    }
+    return searchParams.get('category') ? searchParams.get('category')!.split(',').filter(Boolean) : [];
+  });
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(() => {
     // Try to get from localStorage first, then fall back to URL params
     if (typeof window !== 'undefined') {
@@ -95,12 +106,19 @@ function AssetsContent() {
     }
   }, [page, search, selectedCategoryIds, selectedProjectIds, selectedCondition, selectedAssignment, router]);
 
-  // Save selectedProjectIds to localStorage
+  // Save selectedProjectIds & selectedCategoryIds to localStorage/sessionStorage
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('selectedProjectIds', JSON.stringify(selectedProjectIds));
     }
   }, [selectedProjectIds]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('selectedCategoryIds', JSON.stringify(selectedCategoryIds));
+      localStorage.setItem('selectedCategoryIds', JSON.stringify(selectedCategoryIds));
+    }
+  }, [selectedCategoryIds]);
 
   // Sync URL search parameters back to state (e.g. on browser Back/Forward navigation)
   useEffect(() => {
@@ -113,8 +131,8 @@ function AssetsContent() {
 
     if (page !== pageVal) setPage(pageVal);
     if (search !== searchVal) setSearch(searchVal);
-    if (selectedCategoryIds.join(',') !== categoryVal) setSelectedCategoryIds(categoryVal ? categoryVal.split(',').filter(Boolean) : []);
-    if (selectedProjectIds.join(',') !== projectVal) setSelectedProjectIds(projectVal ? projectVal.split(',').filter(Boolean) : []);
+    if (categoryVal && selectedCategoryIds.join(',') !== categoryVal) setSelectedCategoryIds(categoryVal.split(',').filter(Boolean));
+    if (projectVal && selectedProjectIds.join(',') !== projectVal) setSelectedProjectIds(projectVal.split(',').filter(Boolean));
     if (selectedCondition !== conditionVal) setSelectedCondition(conditionVal);
     if (selectedAssignment !== assignmentVal) setSelectedAssignment(assignmentVal);
   }, [searchParams]);
