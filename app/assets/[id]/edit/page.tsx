@@ -138,9 +138,10 @@ export default function EditAsset() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">الرصيد</label>
                   <input
                     type="number"
-                    min="1"
+                    step="any"
+                    min="0.001"
                     value={formData.quantity}
-                    onChange={(e) => setFormData({ ...formData, quantity: parseInt(e.target.value) || 1 })}
+                    onChange={(e) => setFormData({ ...formData, quantity: e.target.value === '' ? '' as any : (parseFloat(e.target.value) || 0) })}
                     className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 rounded-xl focus:ring-2 focus:ring-blue-500"
                   />
                 </div>

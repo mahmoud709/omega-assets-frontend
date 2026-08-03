@@ -776,6 +776,17 @@ function AssetsContent() {
             )}
 
 
+              {user?.role === 'admin' && (
+                <Link href="/reports/matrix">
+                  <Button 
+                    variant="primary"
+                    className="flex items-center gap-2 bg-gradient-to-r from-blue-800 via-indigo-900 to-slate-900 hover:opacity-95 text-white font-black shadow-md shadow-blue-900/30 border border-blue-400/30 transition-all transform hover:-translate-y-0.5 cursor-pointer"
+                  >
+                    <Layers className="w-4 h-4 text-emerald-400" />
+                    حصر شامل لكل المشاريع (Matrix)
+                  </Button>
+                </Link>
+              )}
               <Button 
                 variant="secondary" 
                 onClick={() => window.print()} 
@@ -1195,7 +1206,7 @@ function AssetsContent() {
                       toProjectId: toProjectId || undefined,
                       toUserName,
                       notes: transferNotes || 'إسناد عهدة من سجل الأصول',
-                      transferQuantity: assigningAsset.quantity > 1 ? parseInt(transferQuantity, 10) : undefined,
+                      transferQuantity: assigningAsset.quantity > 0 ? parseFloat(transferQuantity) : undefined,
                     });
                     setAssigningAsset(null);
                   } catch (error) {
@@ -1204,19 +1215,19 @@ function AssetsContent() {
                 }} 
                 className="p-6 space-y-4 text-right"
               >
-                {assigningAsset.quantity > 1 && (
+                {assigningAsset.quantity > 0 && (
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
                       الكمية المراد تسليمها (الرصيد الكلي المتاح: {assigningAsset.quantity})
                     </label>
                     <input
                       type="number"
-                      min="1"
+                      step="any"
+                      min="0.001"
                       max={assigningAsset.quantity}
                       value={transferQuantity}
                       onChange={(e) => {
-                        const val = Math.min(assigningAsset.quantity, Math.max(1, parseInt(e.target.value) || 1));
-                        setTransferQuantity(String(val));
+                        setTransferQuantity(e.target.value);
                       }}
                       required
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl text-center focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
@@ -1253,11 +1264,36 @@ function AssetsContent() {
                   >
                     <option value="">-- اختر الموظف المستلم --</option>
                     <option value="المخزن">إرجاع إلى عهدة المشروع (المخزن)</option>
-                    {employees.map((emp: any) => (
-                      <option key={emp._id} value={emp.name}>
-                        {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
-                      </option>
-                    ))}
+                    {toProjectId ? (
+                      <>
+                        <optgroup label="── موظفو المشروع المحدد ──">
+                          {(allEmployeesData?.data || []).filter((emp: any) => 
+                            (emp.projectId?._id || emp.projectId) === toProjectId ||
+                            (emp.projectIds && emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
+                          ).map((emp: any) => (
+                            <option key={emp._id} value={emp.name}>
+                              👤 {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="── موظفو المشاريع الأخرى ──">
+                          {(allEmployeesData?.data || []).filter((emp: any) => 
+                            (emp.projectId?._id || emp.projectId) !== toProjectId &&
+                            (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
+                          ).map((emp: any) => (
+                            <option key={emp._id} value={emp.name}>
+                              👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
+                            </option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : (
+                      (allEmployeesData?.data || []).map((emp: any) => (
+                        <option key={emp._id} value={emp.name}>
+                          👤 {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''} {emp.projectId?.name ? `(${emp.projectId.name})` : ''}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
                 <div>
@@ -1309,7 +1345,7 @@ function AssetsContent() {
                   try {
                     await withdrawAsset.mutateAsync({
                       assetId: withdrawingAsset._id,
-                      quantity: parseInt(withdrawQuantity, 10),
+                      quantity: parseFloat(withdrawQuantity),
                       reason: withdrawReason.trim(),
                     });
                     setWithdrawingAsset(null);
@@ -1325,12 +1361,12 @@ function AssetsContent() {
                   </label>
                   <input
                     type="number"
-                    min="1"
+                    step="any"
+                    min="0.001"
                     max={withdrawingAsset.quantity || 1}
                     value={withdrawQuantity}
                     onChange={(e) => {
-                      const val = Math.min(withdrawingAsset.quantity || 1, Math.max(1, parseInt(e.target.value) || 1));
-                      setWithdrawQuantity(String(val));
+                      setWithdrawQuantity(e.target.value);
                     }}
                     required
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-center focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
@@ -1684,9 +1720,10 @@ function AssetsContent() {
                             <td className="px-2 py-1.5 text-sm font-bold text-blue-700 text-center">
                               <input
                                 type="number"
-                                min="1"
-                                value={row['الرصيد'] || 1}
-                                onChange={(e) => updatePreviewRowCell(index, 'الرصيد', Number(e.target.value))}
+                                step="any"
+                                min="0.001"
+                                value={row['الرصيد'] !== undefined ? row['الرصيد'] : 1}
+                                onChange={(e) => updatePreviewRowCell(index, 'الرصيد', e.target.value === '' ? '' : (parseFloat(e.target.value) || 0))}
                                 className="w-16 text-center bg-blue-50 text-blue-800 font-bold px-1 py-0.5 rounded border border-blue-200 focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
                               />
                             </td>
@@ -1944,14 +1981,39 @@ function AssetsContent() {
                     <select
                       value={bulkTargetUserName}
                       onChange={(e) => setBulkTargetUserName(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 text-slate-900 shadow-sm"
+                      className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500 text-slate-900 shadow-sm"
                     >
-                      <option value="">-- العودة إلى المخزن الرئيسي (بدون مسئول) --</option>
-                      {allEmployeesData?.data?.map((emp: any) => (
-                        <option key={emp._id} value={emp.name}>
-                          👤 {emp.name} {emp.jobTitle ? `(${emp.jobTitle})` : ''}
-                        </option>
-                      ))}
+                      <option value="">-- العودة إلى عهدة المشروع / المخزن الرئيسي (بدون مسئول) --</option>
+                      {bulkTargetProjectId ? (
+                        <>
+                          <optgroup label="── موظفو المشروع المستهدف ──">
+                            {(allEmployeesData?.data || []).filter((emp: any) => 
+                              (emp.projectId?._id || emp.projectId) === bulkTargetProjectId ||
+                              (emp.projectIds && emp.projectIds.some((p: any) => (p._id || p) === bulkTargetProjectId))
+                            ).map((emp: any) => (
+                              <option key={emp._id} value={emp.name}>
+                                👤 {emp.name} {emp.jobTitle ? `(${emp.jobTitle})` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="── موظفو المشاريع الأخرى ──">
+                            {(allEmployeesData?.data || []).filter((emp: any) => 
+                              (emp.projectId?._id || emp.projectId) !== bulkTargetProjectId &&
+                              (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === bulkTargetProjectId))
+                            ).map((emp: any) => (
+                              <option key={emp._id} value={emp.name}>
+                                👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
+                              </option>
+                            ))}
+                          </optgroup>
+                        </>
+                      ) : (
+                        (allEmployeesData?.data || []).map((emp: any) => (
+                          <option key={emp._id} value={emp.name}>
+                            👤 {emp.name} {emp.jobTitle ? `(${emp.jobTitle})` : ''} {emp.projectId?.name ? `(${emp.projectId.name})` : ''}
+                          </option>
+                        ))
+                      )}
                     </select>
                     <input
                       type="text"

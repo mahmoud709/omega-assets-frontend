@@ -20,8 +20,22 @@ export default function NewAssetPage() {
 
   const generateSN = () => `SN-${Math.floor(100000 + Math.random() * 900000)}`;
 
+  interface NewAssetFormItem {
+    categoryId: string;
+    name: string;
+    quantity: number | string;
+    serialNumber: string;
+    condition: string;
+    custodianName: string;
+    purchaseDate: string;
+    purchaseCost: string;
+    vendor: string;
+    notes: string;
+    image: string;
+  }
+
   // Dynamic array of assets to be created
-  const [assetsList, setAssetsList] = useState([
+  const [assetsList, setAssetsList] = useState<NewAssetFormItem[]>([
     { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '', image: '' }
   ]);
 
@@ -95,6 +109,7 @@ export default function NewAssetPage() {
 
     const payload = validAssets.map(asset => ({
       ...asset,
+      quantity: asset.quantity !== undefined && String(asset.quantity).trim() !== '' ? (parseFloat(String(asset.quantity)) || 1) : 1,
       projectId: selectedProjectId,
     }));
 
@@ -264,8 +279,9 @@ export default function NewAssetPage() {
                         </label>
                         <input
                           type="number"
-                          min="1"
-                          value={asset.quantity || 1}
+                          step="any"
+                          min="0.001"
+                          value={asset.quantity}
                           onChange={(e) => handleAssetChange(index, 'quantity', e.target.value)}
                           className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
                         />

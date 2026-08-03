@@ -161,7 +161,7 @@ export default function ImportDocxPage() {
 
           let quantityStr = qtyIdx !== -1 && row[qtyIdx] !== undefined ? String(row[qtyIdx]).trim() : '1';
           quantityStr = convertArabicNumerals(quantityStr);
-          let quantity = parseInt(quantityStr, 10);
+          let quantity = parseFloat(quantityStr);
           if (isNaN(quantity) || quantity <= 0) quantity = 1;
 
           const vendor = vendorIdx !== -1 && row[vendorIdx] !== undefined ? String(row[vendorIdx]).trim() : '';
@@ -251,7 +251,7 @@ export default function ImportDocxPage() {
                 itemName.includes('الإجمالي')) return;
 
             quantityStr = convertArabicNumerals(quantityStr);
-            let quantity = parseInt(quantityStr, 10);
+            let quantity = parseFloat(quantityStr);
             if (isNaN(quantity) || quantity <= 0) quantity = 1;
 
             let condition = 'good';
@@ -296,7 +296,7 @@ export default function ImportDocxPage() {
   const updateAsset = (index: number, field: string, value: any) => {
     const updated = [...parsedAssets];
     if (field === 'quantity') {
-      const parsedVal = parseInt(value, 10);
+      const parsedVal = parseFloat(value);
       updated[index][field] = isNaN(parsedVal) ? '' : parsedVal;
     } else {
       updated[index][field] = value;
@@ -326,7 +326,7 @@ export default function ImportDocxPage() {
 
     const payload = parsedAssets.map(assetGroup => ({
       name: assetGroup.name,
-      quantity: typeof assetGroup.quantity === 'number' ? assetGroup.quantity : (parseInt(assetGroup.quantity, 10) || 1),
+      quantity: typeof assetGroup.quantity === 'number' ? assetGroup.quantity : (parseFloat(assetGroup.quantity) || 1),
       condition: assetGroup.condition,
       serialNumber: assetGroup.serialNumber,
       custodianName: assetGroup.custodianName,
@@ -633,7 +633,8 @@ export default function ImportDocxPage() {
                               <div className="flex items-center gap-1">
                                 <input
                                   type="number"
-                                  min="1"
+                                  step="any"
+                                  min="0.001"
                                   value={asset.quantity}
                                   onChange={(e) => updateAsset(i, 'quantity', e.target.value)}
                                   className="w-16 px-1.5 py-1 text-sm border border-slate-200 rounded text-center focus:ring-2 focus:ring-blue-500 font-bold"

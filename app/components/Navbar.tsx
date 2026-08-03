@@ -15,7 +15,8 @@ import {
   FileText, 
   Wrench, 
   ShieldCheck,
-  ChevronRight
+  ChevronRight,
+  Layers
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -35,10 +36,11 @@ export default function Navbar() {
   const navItems = [
     { href: '/dashboard', label: 'الرئيسية', icon: Home, roles: ['admin', 'site_manager', 'viewer'] },
     { href: '/assets', label: 'الأصول', icon: Package, roles: ['admin', 'site_manager', 'viewer'] },
+    { href: '/reports/matrix', label: 'حصر شامل لكل المشاريع (Matrix)', icon: Layers, roles: ['admin', 'site_manager'] },
     { href: '/projects', label: 'المشاريع', icon: FolderOpen, roles: ['admin', 'site_manager', 'viewer'] },
     { href: '/employees', label: 'الموظفين', icon: Users, roles: ['admin', 'site_manager', 'viewer'] },
     { href: '/categories', label: 'الفئات', icon: Tags, roles: ['admin'] },
-    { href: '/reports', label: 'التقارير', icon: FileText, roles: ['admin'] },
+    { href: '/reports', label: 'التقارير والتحليلات', icon: FileText, roles: ['admin'] },
     { href: '/maintenance', label: 'طلبات الصيانة', icon: Wrench, roles: ['admin'] },
     { href: '/users', label: 'المستخدمين', icon: ShieldCheck, roles: ['admin'] },
   ];
@@ -52,11 +54,11 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             
-            {/* Right side: Hamburger button + Logo */}
+            {/* Right side: Hamburger button + Logo + Quick Matrix Link */}
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setIsOpen(true)}
-                className="p-2.5 rounded-xl bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 transition-all flex items-center gap-2 border border-slate-700/60 font-medium"
+                className="p-2.5 rounded-xl bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 transition-all flex items-center gap-2 border border-slate-700/60 font-medium cursor-pointer"
                 aria-label="فتح القائمة الجانبية"
               >
                 <Menu className="w-5 h-5 text-blue-400" />
@@ -69,6 +71,17 @@ export default function Navbar() {
                 </div>
                 <span className="tracking-wide">نظام العهد</span>
               </Link>
+
+              {/* Quick Matrix Action Button */}
+              {user.role === 'admin' && (
+                <Link
+                  href="/reports/matrix"
+                  className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-black shadow-md shadow-blue-900/30 border border-blue-400/30 transition transform hover:-translate-y-0.5"
+                >
+                  <Layers className="w-3.5 h-3.5 text-blue-200" />
+                  <span>حصر شامل للمشاريع (Matrix)</span>
+                </Link>
+              )}
             </div>
 
             {/* Left side: User status & Logout */}
@@ -82,7 +95,7 @@ export default function Navbar() {
 
               <button
                 onClick={logout}
-                className="flex items-center gap-2 bg-red-600/90 hover:bg-red-600 text-white px-3.5 py-2 rounded-xl text-sm font-bold transition-all shadow-sm shadow-red-600/20"
+                className="flex items-center gap-2 bg-red-600/90 hover:bg-red-600 text-white px-3.5 py-2 rounded-xl text-sm font-bold transition-all shadow-sm shadow-red-600/20 cursor-pointer"
                 title="تسجيل الخروج"
               >
                 <LogOut className="w-4 h-4" />

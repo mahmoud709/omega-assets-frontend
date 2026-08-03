@@ -5,6 +5,7 @@ import { useAssets, useProjects } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Loading } from '@/app/components';
 import Link from 'next/link';
 import { useState } from 'react';
+import { Layers, ArrowLeft, FileSpreadsheet, Sparkles } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#ef4444', '#14b8a6', '#f43f5e'];
@@ -58,6 +59,34 @@ export default function ReportsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-gray-50 to-blue-50/30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 text-right" dir="rtl">
+        
+        {/* Executive Banner for Matrix Report */}
+        <div className="mb-8 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-950/20 border border-blue-700/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
+          <div className="absolute -left-10 -bottom-10 w-48 h-48 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
+          <div className="relative z-10 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-bold mb-3">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <span>تقرير الحصر الشامل والنهائي (Cross-Project Matrix)</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-2">
+              حصر مصفوفي شامل لكل الأصول والمشاريع
+            </h2>
+            <p className="text-sm text-blue-100/80 leading-relaxed font-medium">
+              استعراض وتصدير جدول الحصر التفصيلي الموزع لكافة الأصناف والمعدات حسب كل مشروع وفئة (مرسى علم، أسوان، أوبسيدير، لوميا، المكتب الإداري...) مع تصدير إكسيل ملون طبق الأصل.
+            </p>
+          </div>
+          <div className="relative z-10 flex flex-wrap gap-3">
+            <Link
+              href="/reports/matrix"
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black px-6 py-3 rounded-2xl text-sm shadow-lg shadow-emerald-950/40 transition-all transform hover:-translate-y-0.5"
+            >
+              <Layers className="w-4 h-4 text-slate-950" />
+              <span>فتح تقرير الحصر الشامل</span>
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+
         <h1 className="text-3xl font-bold text-slate-900 mb-8">التقارير والتحليلات الشاملة</h1>
 
         {/* Project Filter */}

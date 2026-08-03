@@ -43,7 +43,7 @@ export default function AssetDetailPage() {
   const { data: projectsData, isLoading: projectsLoading } = useProjects(1, 100);
   const projects = projectsData?.data || [];
 
-  const { data: employeesData, isLoading: employeesLoading } = useAllEmployees(toProjectId);
+  const { data: employeesData, isLoading: employeesLoading } = useAllEmployees();
   const employees = employeesData?.data || [];
 
   const [showTransfer, setShowTransfer] = useState(false);
@@ -88,7 +88,7 @@ export default function AssetDetailPage() {
     try {
       await withdrawAssetMutation.mutateAsync({
         assetId,
-        quantity: parseInt(withdrawQuantity, 10),
+        quantity: parseFloat(withdrawQuantity),
         reason: withdrawReason.trim(),
       });
       setShowWithdraw(false);
@@ -385,14 +385,39 @@ export default function AssetDetailPage() {
                           <select
                             value={toUserName}
                             onChange={(e) => setToUserName(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded text-right bg-white focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-xl text-right bg-white focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"
                           >
                             <option value="">عهدة المشروع (المخزن)</option>
-                            {employees.map((emp: any) => (
-                              <option key={emp._id} value={emp.name}>
-                                {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
-                              </option>
-                            ))}
+                            {toProjectId ? (
+                              <>
+                                <optgroup label="── موظفو المشروع المحدد ──">
+                                  {employees.filter((emp: any) => 
+                                    (emp.projectId?._id || emp.projectId) === toProjectId ||
+                                    (emp.projectIds && emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
+                                  ).map((emp: any) => (
+                                    <option key={emp._id} value={emp.name}>
+                                      👤 {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                                <optgroup label="── موظفو المشاريع الأخرى ──">
+                                  {employees.filter((emp: any) => 
+                                    (emp.projectId?._id || emp.projectId) !== toProjectId &&
+                                    (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
+                                  ).map((emp: any) => (
+                                    <option key={emp._id} value={emp.name}>
+                                      👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              </>
+                            ) : (
+                              employees.map((emp: any) => (
+                                <option key={emp._id} value={emp.name}>
+                                  👤 {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''} {emp.projectId?.name ? `(${emp.projectId.name})` : ''}
+                                </option>
+                              ))
+                            )}
                           </select>
                         </div>
                         <div>
@@ -457,12 +482,12 @@ export default function AssetDetailPage() {
                           </label>
                           <input
                             type="number"
-                            min="1"
+                            step="any"
+                            min="0.001"
                             max={asset.quantity || 1}
                             value={withdrawQuantity}
                             onChange={(e) => {
-                              const val = Math.min(asset.quantity || 1, Math.max(1, parseInt(e.target.value) || 1));
-                              setWithdrawQuantity(String(val));
+                              setWithdrawQuantity(e.target.value);
                             }}
                             required
                             className="w-full px-3 py-2 border border-slate-300 rounded-xl text-center focus:ring-2 focus:ring-blue-500 font-bold text-slate-800"

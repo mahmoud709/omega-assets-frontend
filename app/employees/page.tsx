@@ -105,12 +105,18 @@ function EmployeesContent() {
     e.preventDefault();
     if (!editingEmployee) return;
     try {
+      const primaryPid = editingEmployee.projectId || (editingEmployee.projectIds && editingEmployee.projectIds[0]) || '';
+      const pIds = editingEmployee.projectIds && editingEmployee.projectIds.length > 0 
+        ? editingEmployee.projectIds 
+        : (primaryPid ? [primaryPid] : []);
+
       await updateEmployee.mutateAsync({
         id: editingEmployee._id,
         data: {
           name: editingEmployee.name,
           department: editingEmployee.department,
-          projectId: editingEmployee.projectId,
+          projectId: primaryPid,
+          projectIds: pIds,
           isOffice: editingEmployee.isOffice,
           members: editingEmployee.members,
         }
@@ -366,7 +372,22 @@ function EmployeesContent() {
                   {employees.map((emp: any) => (
                     <TableRow key={emp._id} className="text-right" dir="rtl">
                       <TableCell className="font-bold text-slate-900">{emp.name}</TableCell>
-                      <TableCell className="text-slate-800">{emp.projectId?.name || 'غير معروف'}</TableCell>
+                      <TableCell className="text-slate-800">
+                        {emp.projectIds && emp.projectIds.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {emp.projectIds.map((p: any) => (
+                              <span 
+                                key={p._id || p} 
+                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200"
+                              >
+                                {p.name || (projects.find((pr: any) => pr._id === (p._id || p))?.name) || 'مشروع'}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-slate-800 font-medium">{emp.projectId?.name || 'غير معروف'}</span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-slate-600">{emp.department || 'غير متوفر'}</TableCell>
                       <TableCell>
                         <div className="flex gap-2">
@@ -378,15 +399,22 @@ function EmployeesContent() {
                           <Button 
                             variant="secondary" 
                             className="text-sm py-1.5 px-2 bg-slate-100 text-slate-600 hover:bg-slate-200"
-                            onClick={() => setEditingEmployee({
-                              _id: emp._id,
-                              name: emp.name,
-                              department: emp.department || '',
-                              projectId: (emp.projectId && emp.projectId._id) ? emp.projectId._id : (emp.projectId || ''),
-                              isOffice: emp.isOffice || false,
-                              members: emp.members ? emp.members.map((m: any) => m._id || m) : [],
-                              memberSearch: '',
-                            })}
+                            onClick={() => {
+                              const pIds = emp.projectIds && emp.projectIds.length > 0 
+                                ? emp.projectIds.map((p: any) => p._id || p)
+                                : [(emp.projectId && emp.projectId._id) ? emp.projectId._id : (emp.projectId || '')].filter(Boolean);
+
+                              setEditingEmployee({
+                                _id: emp._id,
+                                name: emp.name,
+                                department: emp.department || '',
+                                projectId: pIds[0] || '',
+                                projectIds: pIds,
+                                isOffice: emp.isOffice || false,
+                                members: emp.members ? emp.members.map((m: any) => m._id || m) : [],
+                                memberSearch: '',
+                              });
+                            }}
                             title="تعديل البيانات"
                           >
                             <Pencil className="w-4 h-4" />
@@ -441,7 +469,7 @@ function EmployeesContent() {
         {/* Edit Employee Modal */}
         {editingEmployee && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" dir="rtl">
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
               <div className="flex items-center justify-between p-6 border-b border-slate-100">
                 <h3 className="text-xl font-black text-slate-800">تعديل بيانات الموظف</h3>
                 <button onClick={() => setEditingEmployee(null)} className="text-slate-400 hover:text-slate-600">
@@ -480,19 +508,46 @@ function EmployeesContent() {
                   </div>
                 )}
                 <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">المشروع التابع له *</label>
-                  <select
-                    required
-                    value={editingEmployee.projectId}
-                    onChange={(e) => setEditingEmployee({...editingEmployee, projectId: e.target.value})}
-                    disabled={user?.role !== 'admin'}
-                    className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold disabled:opacity-50"
-                  >
-                    <option value="">اختر المشروع...</option>
-                    {projects.map((proj: any) => (
-                      <option key={proj._id} value={proj._id}>{proj.name}</option>
-                    ))}
-                  </select>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">المشاريع التابع لها (يمكن اختيار أكثر من مشروع) *</label>
+                  <div className="border border-slate-300 rounded-xl p-3 max-h-44 overflow-y-auto space-y-2 bg-slate-50">
+                    {projects.map((proj: any) => {
+                      const isSelected = (editingEmployee.projectIds || []).includes(proj._id);
+                      return (
+                        <label 
+                          key={proj._id} 
+                          className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
+                            isSelected ? 'bg-blue-50 border border-blue-200' : 'hover:bg-white'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              let newPids = [...(editingEmployee.projectIds || [])];
+                              if (checked) {
+                                newPids.push(proj._id);
+                              } else {
+                                newPids = newPids.filter((pid: string) => pid !== proj._id);
+                              }
+                              setEditingEmployee({
+                                ...editingEmployee,
+                                projectIds: newPids,
+                                projectId: newPids[0] || '',
+                              });
+                            }}
+                            className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+                          />
+                          <span className={`text-sm font-bold ${isSelected ? 'text-blue-900' : 'text-slate-700'}`}>
+                            {proj.name}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {(!editingEmployee.projectIds || editingEmployee.projectIds.length === 0) && (
+                    <p className="text-xs text-red-500 mt-1 font-bold">يجب اختيار مشروع واحد على الأقل</p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 mt-4">

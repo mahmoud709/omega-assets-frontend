@@ -277,6 +277,7 @@ export const useTransferCustody = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
       queryClient.invalidateQueries({ queryKey: ['custody'] });
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
     },
   });
 };
@@ -291,6 +292,7 @@ export const useBulkTransferCustody = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
       queryClient.invalidateQueries({ queryKey: ['custody'] });
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
     },
   });
 };

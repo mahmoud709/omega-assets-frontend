@@ -107,9 +107,19 @@ export default function EmployeeCustodyReport() {
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2 text-slate-500 mb-1">
                   <Calendar className="w-4 h-4" />
-                  <span className="text-sm font-bold">المشروع التابع له</span>
+                  <span className="text-sm font-bold">المشاريع التابع لها</span>
                 </div>
-                <span className="text-lg font-bold text-blue-700">{employee.projectId?.name || 'غير متوفر'}</span>
+                <div className="flex flex-wrap gap-1.5 mt-0.5">
+                  {employee.projectIds && employee.projectIds.length > 0 ? (
+                    employee.projectIds.map((proj: any) => (
+                      <span key={proj._id || proj} className="text-sm font-bold text-blue-800 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
+                        {proj.name || proj}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-lg font-bold text-blue-700">{employee.projectId?.name || 'غير متوفر'}</span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -124,6 +134,7 @@ export default function EmployeeCustodyReport() {
                         <th className="p-4 print:p-2 print:text-xs text-sm">م</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">الباركود (System ID)</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">اسم الأصل / العهدة</th>
+                        <th className="p-4 print:p-2 print:text-xs text-sm">المشروع الحالي</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">الكمية</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">الحالة</th>
                         <th className="p-4 print:p-2 print:text-xs text-sm">ملاحظات</th>
@@ -135,6 +146,9 @@ export default function EmployeeCustodyReport() {
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-500">{index + 1}</td>
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-900">{asset.systemId}</td>
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-800">{asset.name}</td>
+                          <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-blue-700">
+                            {asset.projectId?.name || 'المشروع الحالي'}
+                          </td>
                           <td className="p-4 print:p-2 print:text-xs text-sm font-bold text-slate-600">
                             {asset.quantity || 1}
                           </td>
