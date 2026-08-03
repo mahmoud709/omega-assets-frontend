@@ -2204,7 +2204,7 @@ function AssetsContent() {
                                         try {
                                           await api.delete(`/assets/${asset._id}`);
                                           refetchDuplicates();
-                                          refetch();
+                                          refetchAssets();
                                         } catch (err) {
                                           alert('حدث خطأ أثناء الحذف');
                                         }

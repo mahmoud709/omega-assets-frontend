@@ -46,12 +46,13 @@ export function CardBody({ children, className = '', dir }: CardBodyProps) {
 
 interface ButtonProps {
   children: ReactNode;
-  onClick?: () => void;
+  onClick?: (e?: any) => any;
   disabled?: boolean;
   variant?: 'primary' | 'secondary' | 'danger' | 'success';
   className?: string;
   type?: 'button' | 'submit' | 'reset';
   title?: string;
+  size?: 'sm' | 'md' | 'lg' | string;
 }
 
 export function Button({
@@ -62,8 +63,10 @@ export function Button({
   className = '',
   type = 'button',
   title,
+  size,
 }: ButtonProps) {
   const baseStyles = 'px-4 py-2 rounded font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed';
+  const sizeStyles = size === 'sm' ? 'px-2.5 py-1 text-xs' : size === 'lg' ? 'px-6 py-3 text-lg' : '';
   const variants = {
     primary: 'bg-blue-600 text-white hover:bg-blue-700',
     secondary: 'bg-gray-300 text-gray-800 hover:bg-gray-400',
@@ -77,7 +80,7 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`${baseStyles} ${variants[variant]} ${className}`}
+      className={`${baseStyles} ${sizeStyles} ${variants[variant]} ${className}`}
     >
       {children}
     </button>
@@ -120,7 +123,7 @@ interface TableRowProps {
   children: ReactNode;
   className?: string;
   dir?: string;
-  onClick?: () => void;
+  onClick?: (e?: any) => any;
 }
 
 export function TableRow({ children, className = '', dir, onClick }: TableRowProps) {
@@ -162,7 +165,7 @@ export function Loading({ message = 'جاري التحميل...' }: LoadingProps
 
 interface ErrorProps {
   message: string;
-  onRetry?: () => void;
+  onRetry?: (e?: any) => any;
 }
 
 export function Error({ message, onRetry }: ErrorProps) {
