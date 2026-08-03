@@ -657,7 +657,29 @@ export function generateStyledExcelXML(options: ExcelExportOptions): string {
 
   let contentRowsXML = '';
 
-  if (options.useSmartGrouping) {
+  if (options.previewRows && options.previewRows.length > 0) {
+    let globalIndex = 1;
+    for (const r of options.previewRows) {
+      if (r.isHeader) {
+        contentRowsXML += `
+        <Row ss:Height="30" ss:AutoFitHeight="0">
+          <Cell ss:MergeAcross="4" ss:StyleID="sSectionBanner">
+            <Data ss:Type="String">${escapeXML(r.title)}</Data>
+          </Cell>
+        </Row>`;
+      } else {
+        const itemIdx = r['م'] !== undefined ? r['م'] : globalIndex++;
+        contentRowsXML += `
+        <Row ss:Height="28" ss:AutoFitHeight="0">
+          <Cell ss:StyleID="sCellIndex"><Data ss:Type="Number">${itemIdx}</Data></Cell>
+          <Cell ss:StyleID="sCellName"><Data ss:Type="String">${escapeXML(r['اسم الأصل'] || '-')}</Data></Cell>
+          <Cell ss:StyleID="sCellQty"><Data ss:Type="Number">${r['الرصID'] || r['الرصيد'] || 1}</Data></Cell>
+          <Cell ss:StyleID="sCellCustodian"><Data ss:Type="String">${escapeXML(r['العهدة الحالية (المسؤول)'] || 'عهدة المشروع (المخزن)')}</Data></Cell>
+          <Cell ss:StyleID="sCellNotes"><Data ss:Type="String">${escapeXML(r['الملاحظات'] || '-')}</Data></Cell>
+        </Row>`;
+      }
+    }
+  } else if (options.useSmartGrouping) {
     const { grouped } = groupAssetsSmartly(options.assets);
     let globalIndex = 1;
 

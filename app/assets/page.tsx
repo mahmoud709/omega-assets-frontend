@@ -286,8 +286,19 @@ function AssetsContent() {
 
   const deletePreviewRow = (index: number) => {
     setPreviewData(prev => {
-      const nextData = prev.filter((_, i) => i !== index);
-      return reindexPreviewRows(nextData);
+      const target = prev[index];
+      if (target?.isHeader) {
+        // If deleting a Section Header, delete the header AND all items under this section until the next header
+        let deleteEndIndex = index + 1;
+        while (deleteEndIndex < prev.length && !prev[deleteEndIndex].isHeader) {
+          deleteEndIndex++;
+        }
+        const nextData = prev.filter((_, i) => i < index || i >= deleteEndIndex);
+        return reindexPreviewRows(nextData);
+      } else {
+        const nextData = prev.filter((_, i) => i !== index);
+        return reindexPreviewRows(nextData);
+      }
     });
   };
 
@@ -902,6 +913,20 @@ function AssetsContent() {
                 </button>
                 {openProjectFilter && (
                   <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1">
+                    <label className="flex items-center gap-3 px-4 py-2 hover:bg-blue-50/60 cursor-pointer border-b border-slate-100 bg-slate-50/80 sticky top-0 z-10">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        checked={selectedProjectIds.length === 0}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedProjectIds([]);
+                          }
+                          setPage(1);
+                        }}
+                      />
+                      <span className="text-sm font-bold text-blue-700">جميع المشاريع (تحديد الكل)</span>
+                    </label>
                     {projects.map((p: any) => (
                       <label key={p._id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-50 cursor-pointer">
                         <input
@@ -941,6 +966,20 @@ function AssetsContent() {
                 </button>
                 {openCategoryFilter && (
                   <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1">
+                    <label className="flex items-center gap-3 px-4 py-2 hover:bg-blue-50/60 cursor-pointer border-b border-slate-100 bg-slate-50/80 sticky top-0 z-10">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        checked={selectedCategoryIds.length === 0}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedCategoryIds([]);
+                          }
+                          setPage(1);
+                        }}
+                      />
+                      <span className="text-sm font-bold text-blue-700">جميع الفئات (تحديد الكل)</span>
+                    </label>
                     {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((category: any) => (
                       <label key={category._id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-50 cursor-pointer">
                         <input

@@ -148,7 +148,7 @@ const CATEGORY_RULES: KeywordRule[] = [
   {
     categoryId: 'NETWORKING',
     subGroup: 'أجهزة الشبكات',
-    keywords: ['راوتر', 'رواتر', 'سويتش', 'switch', 'اكسس بوانت', 'اكسيس بوينت', 'access point', 'tp-link', 'tplink', 'tl-wr840n'],
+    keywords: ['راوتر', 'رواتر', 'سويتش', 'switch', 'اكسس بوانت', 'اكسيس بوينت', 'access point', 'tp-link', 'tplink', 'tl-wr840n', 'myfi', 'mifi', 'ماي فاي', 'مايفاي', 'd-link', 'dlink'],
   },
 
   // 5. Printers, Storage & IT
@@ -233,7 +233,7 @@ export function classifyAsset(asset: any): { category: SmartCategory; subGroup: 
     return { category: SMART_CATEGORIES.SURVEY, subGroup: 'أجهزة ومعدات المساحة', matchScore: 200 };
   }
 
-  if (/اكسيس|أكسيس|access\s*point|سويتش|switch|راوتر|رواتر|روتر|router|tp-link|tplink/.test(assetName)) {
+  if (/اكسيس|أكسيس|access\s*point|سويتش|switch|راوتر|رواتر|روتر|router|tp-link|tplink|myfi|mifi|ماي\s*فاي|مايفاي|d-link|dlink/.test(assetName)) {
     return { category: SMART_CATEGORIES.NETWORKING, subGroup: 'أجهزة الشبكات', matchScore: 200 };
   }
 
