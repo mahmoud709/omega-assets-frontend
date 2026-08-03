@@ -538,6 +538,25 @@ export default function CrossProjectMatrixReportPage() {
                     {isSelected ? <CheckSquare className="w-3 h-3 text-white" /> : <Square className="w-3 h-3 text-slate-400" />}
                   </button>
                 );
+              })}
+            </div>
+          </CardBody>
+        </Card>
+
+        {/* Live Matrix Sheet Preview */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          
+          {/* Executive Company Header Banner */}
+          <div className="bg-[#1B365D] text-white p-5 text-center border-b border-slate-800">
+            <h2 className="text-2xl font-black tracking-wide text-white mb-1">
+              شركة أوميجا للمقاولات والتجارة
+            </h2>
+            <p className="text-sm font-bold text-blue-200">
+              قسم إدارة الأصول والعهد &mdash; تقرير الحصر الشامل لكل المعدات والأصول بجميع المواقع والمشاريع
+            </p>
+            <div className="mt-2 text-xs text-blue-100/80 bg-blue-950/40 inline-block px-4 py-1 rounded-full border border-blue-800/60 font-medium">
+              تاريخ إعداد التقرير: {matrixData.reportDate} | المواقع المشمولة: {matrixData.includedProjectsText}
+            </div>
           </div>
 
           <div className="p-6">
