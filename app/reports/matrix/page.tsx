@@ -597,7 +597,7 @@ export default function CrossProjectMatrixReportPage() {
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white">
                         {sec.items.map((item, idx) => (
-                          <tr key={item.key} className="hover:bg-slate-50 transition-colors">
+                          <tr key={idx} className="hover:bg-slate-50 transition-colors">
                             <td className="py-2.5 px-3 text-center border-l border-slate-200 font-medium text-slate-500 bg-slate-50/50">
                               {item.itemIndex}
                             </td>
