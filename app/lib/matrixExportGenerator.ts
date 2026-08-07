@@ -95,10 +95,10 @@ export function getCanonicalItemName(name: string): string {
   if (/هارديسك|هارد ديسك|هارد ديسك خارجي|هارد خارجي|هارد|hard disk|hdd|ssd/.test(lower) && !/ماكينة|مكينة/.test(lower)) {
     return 'هارد ديسك / قرص تخزين (Hard Disk)';
   }
-  if (/طابعة|طابعه|printer/.test(lower)) {
+  if (/طابعة|طابعه|printer/.test(lower) && !/تصوير/.test(lower)) {
     return 'طابعة مستندات';
   }
-  if (/ماكينة تصوير|ماكينه تصوير|مكنة تصوير|مكنه تصوير|آلة تصوير|الة تصوير|ماكنة تصوير/.test(lower)) {
+  if ((/تصوير/.test(lower) && !/كاميرا|كاميره/.test(lower)) || /versalink|workcentre/.test(lower)) {
     return 'ماكينة تصوير مستندات';
   }
   if (/مثبت كهرباء|مثبت تيار|مثبت جهد|ups|يو بي إس/.test(lower)) {
@@ -137,13 +137,19 @@ export function getCanonicalItemName(name: string): string {
   if (/انبوبة|انبوبه|أنبوبة|أنبوبه|اسطوانة\s*غاز|أسطوانة\s*غاز/.test(lower)) {
     return 'أنبوبة غاز (Gas Cylinder)';
   }
+  if (/شباك/.test(lower) && /تك[يى]?ي?ف|مكيف/.test(lower)) {
+    return 'جهاز تكييف شباك (Window AC)';
+  }
   if (/تك[يى]?ي?ف|مكيف/.test(lower) && !/مبرد|مروحة/.test(lower)) {
     return 'أجهزة تكييف الهواء (Air Conditioners)';
   }
   if (/كولدير|مبرد ماء|مبرد مياه|مبرد/.test(lower)) {
     return 'مبرد مياه / كولدير (Water Cooler)';
   }
-  if (/مروحة|مروحه|مراوح|شفاط/.test(lower)) {
+  if (/شفاط|شفاطات/.test(lower)) {
+    return 'شفاط تهوية (Exhaust Fan)';
+  }
+  if (/مروحة|مروحه|مراوح/.test(lower)) {
     return 'مروحة تهوية (Cooling Fan)';
   }
   if (/غلاية|غلايه|كاتل/.test(lower)) {
@@ -621,7 +627,7 @@ export function generateMatrixNativeXLSXBlob(
 
   data.sections.forEach((section) => {
     // Banner row
-    const bannerTitle = `${section.categoryName} — إجمالي القسم: ${section.totalQuantity} .${section.sectionIndex}`;
+    const bannerTitle = `${section.sectionIndex}. ${section.categoryName} — إجمالي القسم: ${section.totalQuantity}`;
     sheetAOA.push([bannerTitle]);
     merges.push({ s: { r: currentRowIdx, c: 0 }, e: { r: currentRowIdx, c: totalCols - 1 } });
     rowHeights.push({ hpt: 28 });
@@ -723,7 +729,8 @@ export function generateMatrixNativeXLSXBlob(
  */
 export function generateMatrixPrintablePDFHTML(
   data: MatrixReportData,
-  signatories?: SignatoryItem[]
+  signatories?: SignatoryItem[],
+  logoUrl?: string
 ): string {
   let tablesHTML = '';
 
@@ -759,7 +766,7 @@ export function generateMatrixPrintablePDFHTML(
     tablesHTML += `
       <div class="category-block">
         <div class="category-banner">
-          ${escapeXML(section.categoryName)} &mdash; إجمالي القسم: <b>${section.totalQuantity}</b> .${section.sectionIndex}
+          ${section.sectionIndex}. ${escapeXML(section.categoryName)} &mdash; إجمالي القسم: <b>${section.totalQuantity}</b>
         </div>
         <table>
           <thead>
@@ -773,7 +780,7 @@ export function generateMatrixPrintablePDFHTML(
     `;
   });
 
-  const sigs = signatories && signatories.length > 0 ? signatories : [{ name: '', title: '' }];
+  const sigs = signatories && signatories.length > 0 ? signatories : [];
   let sigCardsHTML = '';
   sigs.forEach((sig, idx) => {
     sigCardsHTML += `
@@ -817,27 +824,40 @@ export function generateMatrixPrintablePDFHTML(
   .main-header {
     background-color: #1B365D !important;
     color: #FFFFFF !important;
-    padding: 12px;
-    text-align: center;
-    border-radius: 8px 8px 0 0;
+    padding: 12px 20px;
+    border-radius: 8px;
+    margin-bottom: 16px;
   }
-  .company-title { font-size: 20px; font-weight: 900; margin-bottom: 4px; }
-  .dept-title { font-size: 13px; font-weight: 700; color: #E0F2FE; }
-  .sub-info {
-    background-color: #F8FAFC;
-    border: 1px solid #CBD5E1;
-    padding: 6px 12px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #475569;
-    text-align: center;
-    margin-bottom: 12px;
-    border-radius: 0 0 8px 8px;
+  .header-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
+  .header-text-box {
+    flex: 1;
+    text-align: right;
+  }
+  .header-logo-box {
+    background: #ffffff;
+    padding: 4px 10px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+  }
+  .header-logo {
+    height: 44px;
+    width: auto;
+    object-fit: contain;
+  }
+  .company-title { font-size: 20px; font-weight: 900; margin-bottom: 3px; }
+  .dept-title { font-size: 12.5px; font-weight: 700; color: #E0F2FE; }
   
   .category-block {
-    margin-bottom: 14px;
-    page-break-inside: avoid;
+    margin-bottom: 16px;
+    page-break-inside: auto;
+    break-inside: auto;
   }
   .category-banner {
     background-color: #E2E8F0 !important;
@@ -847,11 +867,20 @@ export function generateMatrixPrintablePDFHTML(
     padding: 6px 12px;
     border: 1px solid #CBD5E1;
     border-radius: 6px 6px 0 0;
+    page-break-after: avoid;
+    break-after: avoid;
   }
   table {
     width: 100%;
     border-collapse: collapse;
     border: 1px solid #CBD5E1;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
   th {
     background-color: #1B365D !important;
@@ -927,22 +956,18 @@ export function generateMatrixPrintablePDFHTML(
 </head>
 <body>
   <div class="main-header">
-    <div class="company-title">${escapeXML(data.companyName)}</div>
-    <div class="dept-title">${escapeXML(data.departmentName)} &mdash; تقرير الحصر الشامل لكل المعدات والأصول بجميع المواقع والمشاريع</div>
-  </div>
-  <div class="sub-info">
-    تاريخ إعداد التقرير: ${escapeXML(data.reportDate)} | المواقع المشمولة: ${escapeXML(data.includedProjectsText)}
+    <div class="header-container">
+      <div class="header-text-box">
+        <div class="company-title">${escapeXML(data.companyName)}</div>
+        <div class="dept-title">${escapeXML(data.departmentName)} &mdash; تقرير الحصر الشامل لكل المعدات والأصول بجميع المواقع والمشاريع</div>
+      </div>
+      <div class="header-logo-box">
+        <img src="${logoUrl || '/logo.png'}" alt="Logo" class="header-logo" onerror="this.parentElement.style.display='none'" />
+      </div>
+    </div>
   </div>
 
   ${tablesHTML}
-
-  <table class="grand-total-table">
-    <tr>
-      <td style="width: 320px; font-weight: 900; text-align: center;">الإجمالي العام لجميع الأصول والمعدات</td>
-      <td style="width: 110px; text-align: center; font-weight: 900; color: #38BDF8;">${data.grandTotalQuantity}</td>
-      ${grandTotalProjectCells}
-    </tr>
-  </table>
 
   ${sigs && sigs.length > 0 ? `
   <div class="signatures-section">

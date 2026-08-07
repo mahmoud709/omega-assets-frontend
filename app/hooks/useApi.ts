@@ -73,6 +73,28 @@ export const useBulkCreateAssets = () => {
   });
 };
 
+export const useReconcilePreview = () => {
+  return useMutation({
+    mutationFn: async ({ projectId, assets }: { projectId: string; assets: any[] }) => {
+      const response = await api.post('/assets/reconcile-preview', { projectId, assets });
+      return response.data;
+    },
+  });
+};
+
+export const useReconcileApply = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { projectId: string; newItems?: any[]; modifiedItems?: any[]; deactivateAssetIds?: string[] }) => {
+      const response = await api.post('/assets/reconcile-apply', data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+    },
+  });
+};
+
 export const useUpdateAsset = () => {
   const queryClient = useQueryClient();
   return useMutation({

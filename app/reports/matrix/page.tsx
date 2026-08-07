@@ -211,7 +211,12 @@ export default function CrossProjectMatrixReportPage() {
 
   const handlePrintPDF = () => {
     try {
-      const pdfHTML = generateMatrixPrintablePDFHTML(matrixData, includeSignatures ? signatories : []);
+      const logoUrl = typeof window !== 'undefined' ? `${window.location.origin}/logo.png` : '/logo.png';
+      const pdfHTML = generateMatrixPrintablePDFHTML(
+        matrixData, 
+        includeSignatures ? signatories : [],
+        logoUrl
+      );
       const printWin = window.open('', '_blank');
       if (printWin) {
         printWin.document.write(pdfHTML);

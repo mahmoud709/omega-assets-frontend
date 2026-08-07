@@ -137,6 +137,8 @@ function AssetsContent() {
     if (selectedAssignment !== assignmentVal) setSelectedAssignment(assignmentVal);
   }, [searchParams]);
 
+
+
   const transferCustody = useTransferCustody();
   const [assigningAsset, setAssigningAsset] = useState<any>(null);
   const [toProjectId, setToProjectId] = useState('');
@@ -198,13 +200,34 @@ function AssetsContent() {
     setWithdrawReason('');
   }, [withdrawingAsset]);
 
-  if (authLoading || isLoading) return <Loading />;
-  if (error) return <Error message="Failed to load assets" />;
-
   const assets = assetsData?.data || [];
   const pagination = assetsData?.pagination || {};
   const categories = categoriesData?.data || [];
   const projects = projectsData?.data || [];
+
+  // Auto-expand selectedCategoryIds so all matching category IDs across projects are included automatically
+  useEffect(() => {
+    if (categories && categories.length > 0 && selectedCategoryIds.length > 0) {
+      const selectedCategoryNames = categories
+        .filter((c: any) => selectedCategoryIds.includes(c._id))
+        .map((c: any) => c.name);
+
+      if (selectedCategoryNames.length > 0) {
+        const allMatchingIds = categories
+          .filter((c: any) => selectedCategoryNames.includes(c.name))
+          .map((c: any) => c._id);
+
+        const hasAll = allMatchingIds.every((id: string) => selectedCategoryIds.includes(id));
+        if (!hasAll) {
+          const merged = Array.from(new Set([...selectedCategoryIds, ...allMatchingIds]));
+          setSelectedCategoryIds(merged);
+        }
+      }
+    }
+  }, [categories, selectedCategoryIds]);
+
+  if (authLoading || isLoading) return <Loading />;
+  if (error) return <Error message="Failed to load assets" />;
 
   const updatePreviewData = (allAssets: any[], isSmart: boolean) => {
     setRawAssetsForExport(allAssets);
@@ -980,24 +1003,32 @@ function AssetsContent() {
                       />
                       <span className="text-sm font-bold text-blue-700">جميع الفئات (تحديد الكل)</span>
                     </label>
-                    {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((category: any) => (
-                      <label key={category._id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-50 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                          checked={selectedCategoryIds.includes(category._id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedCategoryIds([...selectedCategoryIds, category._id]);
-                            } else {
-                              setSelectedCategoryIds(selectedCategoryIds.filter(id => id !== category._id));
-                            }
-                            setPage(1);
-                          }}
-                        />
-                        <span className="text-sm font-medium text-slate-700">{category.name}</span>
-                      </label>
-                    ))}
+                    {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((category: any) => {
+                      const matchingCategoryIds = categories
+                        .filter((c: any) => c.name === category.name)
+                        .map((c: any) => c._id);
+                      const isChecked = matchingCategoryIds.length > 0 && matchingCategoryIds.every((id: string) => selectedCategoryIds.includes(id));
+
+                      return (
+                        <label key={category._id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-50 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                const newSet = Array.from(new Set([...selectedCategoryIds, ...matchingCategoryIds]));
+                                setSelectedCategoryIds(newSet);
+                              } else {
+                                setSelectedCategoryIds(selectedCategoryIds.filter(id => !matchingCategoryIds.includes(id)));
+                              }
+                              setPage(1);
+                            }}
+                          />
+                          <span className="text-sm font-medium text-slate-700">{category.name}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                 )}
               </div>

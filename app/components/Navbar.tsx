@@ -16,7 +16,8 @@ import {
   Wrench, 
   ShieldCheck,
   ChevronRight,
-  Layers
+  Layers,
+  QrCode
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -43,6 +44,7 @@ export default function Navbar() {
     { href: '/reports', label: 'التقارير والتحليلات', icon: FileText, roles: ['admin'] },
     { href: '/maintenance', label: 'طلبات الصيانة', icon: Wrench, roles: ['admin'] },
     { href: '/users', label: 'المستخدمين', icon: ShieldCheck, roles: ['admin'] },
+    { href: '/settings/qrcode', label: 'إعدادات QR Code', icon: QrCode, roles: ['admin'] },
   ];
 
   const allowedNavItems = navItems.filter(item => item.roles.includes(user.role));

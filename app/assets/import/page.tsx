@@ -1,12 +1,32 @@
 'use client';
 
 import { useProtectedRoute } from '@/app/hooks/useProtected';
-import { useBulkCreateAssets, useProjects, useCategories, useCreateCategory, useEmployees } from '@/app/hooks/useApi';
+import { 
+  useBulkCreateAssets, 
+  useProjects, 
+  useCategories, 
+  useCreateCategory, 
+  useEmployees,
+  useReconcilePreview,
+  useReconcileApply
+} from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button } from '@/app/components';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Upload, CheckCircle2, AlertTriangle, Trash2, FileSpreadsheet } from 'lucide-react';
+import { 
+  ArrowLeft, 
+  Upload, 
+  CheckCircle2, 
+  AlertTriangle, 
+  Trash2, 
+  FileSpreadsheet, 
+  GitCompare, 
+  PlusCircle, 
+  Edit3, 
+  RefreshCw,
+  Sparkles
+} from 'lucide-react';
 import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 
@@ -36,6 +56,15 @@ export default function ImportDocxPage() {
   const [batchCustodianName, setBatchCustodianName] = useState('');
 
   const bulkCreateAssets = useBulkCreateAssets();
+  const reconcilePreview = useReconcilePreview();
+  const reconcileApply = useReconcileApply();
+
+  // Smart Reconciliation states
+  const [reconcileResult, setReconcileResult] = useState<any>(null);
+  const [isReconciling, setIsReconciling] = useState(false);
+  const [reconcileFilter, setReconcileFilter] = useState<'all' | 'modified' | 'new' | 'unchanged' | 'missing'>('all');
+  const [selectedMissingAssetIds, setSelectedMissingAssetIds] = useState<string[]>([]);
+  const [applySuccessMsg, setApplySuccessMsg] = useState<any>(null);
 
   const applyBatchCategory = () => {
     if (!batchCategoryId || selectedRowIndices.length === 0) return;
@@ -58,8 +87,6 @@ export default function ImportDocxPage() {
     }));
     setSelectedRowIndices([]);
   };
-
-
 
   useEffect(() => {
     if (projectsData?.data && projectsData.data.length === 1 && user?.siteId) {
@@ -104,6 +131,7 @@ export default function ImportDocxPage() {
 
     setIsParsing(true);
     setError('');
+    setReconcileResult(null);
 
     try {
       if (isExcel) {
@@ -124,6 +152,8 @@ export default function ImportDocxPage() {
         let vendorIdx = -1;
         let notesIdx = -1;
         let custodianIdx = -1;
+        let systemIdIdx = -1;
+        let serialIdx = -1;
 
         // Inspect first 15 rows for column headers
         for (let r = 0; r < Math.min(rawRows.length, 15); r++) {
@@ -131,12 +161,15 @@ export default function ImportDocxPage() {
           if (!Array.isArray(row)) continue;
           row.forEach((cell, cIdx) => {
             const text = String(cell || '').trim();
+            const lowerText = text.toLowerCase();
             if (text === 'م' || text.includes('مسلسل')) { mIdx = cIdx; headerRowIndex = r; }
             if (text.includes('البيان') || text.includes('الصنف') || text.includes('الاسم') || text.includes('الإسم') || text.includes('اسم')) { nameIdx = cIdx; headerRowIndex = r; }
             if (text.includes('العدد') || text.includes('الكمية') || text.includes('الرصيد') || text.includes('عدد')) { qtyIdx = cIdx; headerRowIndex = r; }
             if (text.includes('وارد من') || text.includes('المورد') || text.includes('الجهة') || text.includes('المصدر')) { vendorIdx = cIdx; headerRowIndex = r; }
             if (text.includes('ملاحظات') || text.includes('الملاحظات') || text.includes('ملاحظة')) { notesIdx = cIdx; headerRowIndex = r; }
             if (text.includes('مسؤول') || text.includes('العهدة') || text.includes('المسؤول')) { custodianIdx = cIdx; headerRowIndex = r; }
+            if (text.includes('معرف') || text.includes('كود') || lowerText.includes('system') || lowerText.includes('id')) { systemIdIdx = cIdx; headerRowIndex = r; }
+            if (text.includes('تسلسلي') || text.includes('سيريال') || lowerText.includes('serial')) { serialIdx = cIdx; headerRowIndex = r; }
           });
           if (nameIdx !== -1) break;
         }
@@ -152,12 +185,11 @@ export default function ImportDocxPage() {
           if (nameIdx !== -1 && row[nameIdx] !== undefined) {
             itemName = String(row[nameIdx]).trim();
           } else {
-            // fallback: check cells for text
             const textCell = row.find(c => typeof c === 'string' && c.trim().length > 1 && !['م', 'مسلسل', 'البيان', 'العدد', 'ملاحظات', 'م . اميجا'].includes(c.trim()));
             if (textCell) itemName = String(textCell).trim();
           }
 
-          if (!itemName || ['الصنف', 'الاسم', 'الإسم', 'البيان', 'الإجمالي', 'الاجمالي', 'المجموع', 'م'].includes(itemName) || itemName.includes('الإجمالي')) continue;
+          if (!itemName || ['الصنف', 'الاسم', 'الإسم', 'البيان', 'الإجمالي', 'الاجمالي', 'المجموع', 'م'].includes(itemName) || itemName.includes('الإجمالي') || itemName.startsWith('قسم ')) continue;
 
           let quantityStr = qtyIdx !== -1 && row[qtyIdx] !== undefined ? String(row[qtyIdx]).trim() : '1';
           quantityStr = convertArabicNumerals(quantityStr);
@@ -179,16 +211,19 @@ export default function ImportDocxPage() {
           }
 
           const custodianVal = custodianIdx !== -1 && row[custodianIdx] !== undefined ? String(row[custodianIdx]).trim() : '';
+          const sysIdVal = systemIdIdx !== -1 && row[systemIdIdx] !== undefined ? String(row[systemIdIdx]).trim() : '';
+          const serialVal = serialIdx !== -1 && row[serialIdx] !== undefined ? String(row[serialIdx]).trim() : '';
 
           extractedItems.push({
             index: convertArabicNumerals(originalM),
+            systemId: sysIdVal,
             name: itemName,
             unit: 'عدد',
             quantity: quantity,
             notes: combinedNotes,
             vendor: vendor,
             condition: condition,
-            serialNumber: generateSN(),
+            serialNumber: serialVal,
             categoryId: '',
             custodianName: custodianVal,
           });
@@ -206,49 +241,39 @@ export default function ImportDocxPage() {
 
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, 'text/html');
-        
-        const rows = doc.querySelectorAll('tr');
-        if (rows.length === 0) {
-          throw new Error('لم يتم العثور على جداول في الملف');
+        const tables = doc.querySelectorAll('table');
+
+        if (tables.length === 0) {
+          throw new Error('لم يتم العثور على أي جداول في ملف Word.');
         }
 
         const extractedItems: any[] = [];
+        tables.forEach((table) => {
+          const rows = table.querySelectorAll('tr');
+          let actualNameIdx = 1;
+          let actualQtyIdx = 2;
+          let notesIdx = 3;
 
-        let mIdx = -1;
-        let nameIdx = -1;
-        let qtyIdx = -1;
-        let notesIdx = -1;
+          if (rows.length > 0) {
+            const firstRowCells = rows[0].querySelectorAll('td, th');
+            firstRowCells.forEach((cell, idx) => {
+              const txt = cell.textContent?.trim() || '';
+              if (txt.includes('البيان') || txt.includes('الصنف') || txt.includes('الاسم')) actualNameIdx = idx;
+              if (txt.includes('العدد') || txt.includes('الرصيد') || txt.includes('الكمية')) actualQtyIdx = idx;
+              if (txt.includes('ملاحظات')) notesIdx = idx;
+            });
+          }
 
-        if (rows.length > 0) {
-          const headerCells = rows[0].querySelectorAll('th, td');
-          headerCells.forEach((cell, idx) => {
-            const text = cell.textContent?.trim() || '';
-            if (text === 'م' || text.includes('مسلسل')) mIdx = idx;
-            if (text.includes('الصنف') || text.includes('الاسم') || text.includes('البيان')) nameIdx = idx;
-            if (text.includes('الرصيد') || text.includes('الكمية') || text.includes('العدد')) qtyIdx = idx;
-            if (text.includes('الملاحظات') || text.includes('ملاحظة')) notesIdx = idx;
-          });
-        }
+          for (let i = 1; i < rows.length; i++) {
+            const cells = rows[i].querySelectorAll('td, th');
+            if (cells.length < 2) continue;
 
-        rows.forEach((row, index) => {
-          if (index === 0) return;
-
-          const cells = row.querySelectorAll('td, th');
-          
-          const actualMIdx = mIdx !== -1 ? mIdx : (cells.length > 4 ? cells.length - 1 : 4);
-          const actualNameIdx = nameIdx !== -1 ? nameIdx : (cells.length > 3 ? cells.length - 2 : 1);
-          const actualQtyIdx = qtyIdx !== -1 ? qtyIdx : (cells.length > 3 ? cells.length - 4 : 3);
-          const actualNotesIdx = notesIdx !== -1 ? notesIdx : 0;
-
-          if (cells.length >= 2) {
             const itemName = cells[actualNameIdx]?.textContent?.trim() || '';
             let quantityStr = cells[actualQtyIdx]?.textContent?.trim() || '1';
-            const notes = actualNotesIdx >= 0 && actualNotesIdx < cells.length ? cells[actualNotesIdx]?.textContent?.trim() : '';
-            const originalM = cells[actualMIdx]?.textContent?.trim() || String(index);
+            const notes = notesIdx < cells.length ? cells[notesIdx]?.textContent?.trim() || '' : '';
+            const originalM = cells[0]?.textContent?.trim() || String(extractedItems.length + 1);
 
-            if (!itemName || 
-                ['الصنف', 'الاسم', 'الإسم', 'البيان', 'الإجمالي', 'الاجمالي'].includes(itemName) ||
-                itemName.includes('الإجمالي')) return;
+            if (!itemName || ['الصنف', 'الاسم', 'الإسم', 'البيان', 'الإجمالي', 'الاجمالي'].includes(itemName) || itemName.includes('الإجمالي')) continue;
 
             quantityStr = convertArabicNumerals(quantityStr);
             let quantity = parseFloat(quantityStr);
@@ -261,12 +286,13 @@ export default function ImportDocxPage() {
 
             extractedItems.push({
               index: convertArabicNumerals(originalM),
+              systemId: '',
               name: itemName,
               unit: cells.length > 2 ? cells[actualNameIdx - 1]?.textContent?.trim() || 'عدد' : 'عدد',
               quantity: quantity,
               notes: notes,
               condition: condition,
-              serialNumber: generateSN(),
+              serialNumber: '',
               categoryId: '',
               custodianName: '',
             });
@@ -287,11 +313,79 @@ export default function ImportDocxPage() {
     }
   };
 
+  const handleStartReconcile = async () => {
+    if (!selectedProjectId) {
+      setError('يرجى اختيار المشروع لمطابقة البيانات أولاً');
+      return;
+    }
+    if (parsedAssets.length === 0) {
+      setError('لا توجد بيانات للمطابقة');
+      return;
+    }
+
+    setIsReconciling(true);
+    setError('');
+    try {
+      const result = await reconcilePreview.mutateAsync({
+        projectId: selectedProjectId,
+        assets: parsedAssets
+      });
+      setReconcileResult(result);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'فشل في تحليل ومطابقة البيانات مع قاعدة البيانات');
+    } finally {
+      setIsReconciling(false);
+    }
+  };
+
+  const handleApplyReconciliation = async () => {
+    if (!reconcileResult || !selectedProjectId) return;
+    setError('');
+    try {
+      const newItems = reconcileResult.items
+        .filter((i: any) => i.status === 'new')
+        .map((i: any) => {
+          const itemCatId = i.fileData.categoryId || selectedCategoryId || undefined;
+          return {
+            ...i.fileData,
+            categoryId: itemCatId && String(itemCatId).trim() !== '' ? itemCatId : undefined
+          };
+        });
+
+      const modifiedItems = reconcileResult.items
+        .filter((i: any) => i.status === 'modified')
+        .map((i: any) => {
+          const updates: any = {};
+          i.changes.forEach((c: any) => {
+            updates[c.field] = c.newValue;
+          });
+          return {
+            assetId: i.matchedAssetId,
+            updates
+          };
+        });
+
+      const res = await reconcileApply.mutateAsync({
+        projectId: selectedProjectId,
+        selectedCategoryId: selectedCategoryId && String(selectedCategoryId).trim() !== '' ? selectedCategoryId : undefined,
+        newItems,
+        modifiedItems,
+        deactivateAssetIds: selectedMissingAssetIds
+      });
+
+      setApplySuccessMsg(res.summary);
+      setTimeout(() => {
+        router.push('/assets');
+      }, 2000);
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.message || 'فشل في تطبيق المزامنة والتحديثات');
+    }
+  };
+
   const removeRow = (indexToRemove: number) => {
     setParsedAssets(prev => prev.filter((_, i) => i !== indexToRemove));
     setSelectedRowIndices(prev => prev.filter(i => i !== indexToRemove).map(i => (i > indexToRemove ? i - 1 : i)));
   };
-
 
   const updateAsset = (index: number, field: string, value: any) => {
     const updated = [...parsedAssets];
@@ -361,13 +455,25 @@ export default function ImportDocxPage() {
           العودة إلى الأصول
         </Link>
 
+        {applySuccessMsg && (
+          <div className="mb-6 p-6 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl shadow-lg flex items-center gap-4 animate-fadeIn">
+            <CheckCircle2 className="w-8 h-8 text-emerald-600 shrink-0" />
+            <div>
+              <h4 className="font-extrabold text-lg">تمت المزامنة والتحديث بنجاح! 🎉</h4>
+              <p className="text-sm text-emerald-700">
+                تم إضافة {applySuccessMsg.addedCount} أصل جديد، وتعديل {applySuccessMsg.updatedCount} أصل في قاعدة البيانات. جاري تحويلك لسجل الأصول...
+              </p>
+            </div>
+          </div>
+        )}
+
         <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] backdrop-blur-sm bg-white/90 overflow-hidden">
-          <div className="h-1 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500"></div>
+          <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600"></div>
           
           <CardHeader className="pt-8 pb-4">
             <CardTitle className="text-2xl font-bold text-slate-900 flex items-center gap-3">
               <FileSpreadsheet className="w-7 h-7 text-green-600" />
-              استيراد أصول من ملف Excel (.xlsx) أو Word (.docx)
+              استيراد ومزامنة أصول من ملف Excel (.xlsx) أو Word (.docx)
             </CardTitle>
           </CardHeader>
           
@@ -398,348 +504,413 @@ export default function ImportDocxPage() {
                       {isParsing ? 'جاري قراءة الملف...' : 'اضغط أو اسحب ملف Excel (.xlsx / .xls) أو DOCX هنا لرفع البيانات'}
                     </h3>
                     <p className="text-slate-500 text-sm">
-                      يدعم شيت الإكسيل بالأعمدة (م، البيان، العدد، وارد من، ملاحظات) أو ملف وورد DOCX
+                      يدعم قراءة واستخراج أسماء الأصول، الأعداد، الملاحظات، العهد، وأكواد النظام المحدثة.
                     </p>
                   </div>
                 </div>
               </div>
 
-
-              {/* Project & Default Category Selectors */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50 p-6 rounded-2xl border border-slate-100">
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-slate-700">المشروع المستورد له <span className="text-red-500">*</span></label>
+              {/* Project & Category Selectors */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/80 p-6 rounded-2xl border border-slate-100">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-2">
+                    1. اختر المشروع المعني بالتحديث / الاستيراد <span className="text-red-500">*</span>
+                  </label>
                   <select
                     value={selectedProjectId}
                     onChange={(e) => {
                       setSelectedProjectId(e.target.value);
-                      setSelectedCategoryId('');
+                      setReconcileResult(null);
                     }}
+                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 font-medium text-slate-800 shadow-sm"
                     required
-                    className="w-full px-4 py-3 bg-white border border-slate-300 text-slate-900 font-bold rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-                    disabled={projects.length === 1 && !!user?.siteId}
                   >
-                    <option value="">اختر مشروعاً</option>
+                    <option value="">-- اختر المشروع --</option>
                     {projects.map((p: any) => (
                       <option key={p._id} value={p._id}>{p.name}</option>
                     ))}
                   </select>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-sm font-semibold text-slate-700">الفئة الافتراضية للملف (اختياري)</label>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddingCategory(!isAddingCategory)}
-                      disabled={!selectedProjectId}
-                      className="text-sm font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50"
-                    >
-                      {isAddingCategory ? 'إلغاء' : '+ إضافة فئة جديدة'}
-                    </button>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-bold text-slate-700">
+                      2. الفئة الافتراضية للأصول الجديدة (اختياري)
+                    </label>
+                    {selectedProjectId && !isAddingCategory && (
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingCategory(true)}
+                        className="text-xs text-blue-600 font-bold hover:underline"
+                      >
+                        + إضافة فئة جديدة
+                      </button>
+                    )}
                   </div>
-                  
+
                   {isAddingCategory ? (
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2">
                       <input
                         type="text"
                         value={newCategoryName}
                         onChange={(e) => setNewCategoryName(e.target.value)}
-                        placeholder="اسم الفئة الجديدة (مثال: أجهزة تكييف)"
-                        className="flex-1 px-4 py-3 bg-white border border-slate-300 text-slate-900 font-bold rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                        placeholder="اسم الفئة الجديدة"
+                        className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                       />
-                      <Button
+                      <button
                         type="button"
                         onClick={handleAddCategory}
-                        disabled={createCategory.isPending || !newCategoryName.trim()}
-                        variant="primary"
-                        className="px-6 py-3 whitespace-nowrap"
+                        disabled={createCategory.isPending}
+                        className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold"
                       >
-                        {createCategory.isPending ? 'جاري الإضافة...' : 'حفظ الفئة'}
-                      </Button>
+                        حفظ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingCategory(false)}
+                        className="px-3 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm"
+                      >
+                        إلغاء
+                      </button>
                     </div>
                   ) : (
                     <select
                       value={selectedCategoryId}
                       onChange={(e) => setSelectedCategoryId(e.target.value)}
-                      disabled={!selectedProjectId}
-                      className="w-full px-4 py-3 bg-white border border-slate-300 text-slate-900 font-bold rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50"
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 font-medium text-slate-800 shadow-sm"
                     >
-                      <option value="">اختر فئة رئيسية للملف (أو حددها لكل عنصر بالجدول أدناه)</option>
-                      {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((c: any) => (
-                        <option key={c._id} value={c._id}>{c.path}</option>
+                      <option value="">-- فئة عامة --</option>
+                      {categories.map((c: any) => (
+                        <option key={c._id} value={c._id}>{c.name}</option>
                       ))}
                     </select>
                   )}
                 </div>
               </div>
 
-              {/* Parsed Assets Preview */}
-              {parsedAssets.length > 0 && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h3 className="text-xl font-bold text-slate-800">معاينة الأصول المستخرجة</h3>
-                    <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-sm font-bold">
-                      سيتم إنشاء {parsedAssets.length} أصل
-                    </span>
-                  </div>
-
-                  {/* Batch Operations Bar */}
-                  <div className="bg-gradient-to-r from-blue-50 via-slate-50 to-indigo-50 border border-blue-200/80 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4 shadow-sm">
-                    <div className="flex items-center gap-3">
-                      <input 
-                        type="checkbox"
-                        id="selectAllRows"
-                        className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                        checked={parsedAssets.length > 0 && selectedRowIndices.length === parsedAssets.length}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedRowIndices(parsedAssets.map((_, i) => i));
-                          } else {
-                            setSelectedRowIndices([]);
-                          }
-                        }}
-                      />
-                      <label htmlFor="selectAllRows" className="text-sm font-bold text-slate-800 cursor-pointer select-none">
-                        تحديد الكل ({selectedRowIndices.length} / {parsedAssets.length} محدد)
-                      </label>
+              {/* Action Trigger for Smart Reconciliation */}
+              {parsedAssets.length > 0 && selectedProjectId && !reconcileResult && (
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xl shadow-md">
+                      <Sparkles className="w-6 h-6 text-amber-300" />
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-700 whitespace-nowrap">تعيين فئة لمجموعة:</span>
-                        <select
-                          value={batchCategoryId}
-                          onChange={(e) => setBatchCategoryId(e.target.value)}
-                          className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500 shadow-sm"
-                        >
-                          <option value="">اختر فئة للمجموعة المحدد...</option>
-                          {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((c: any) => (
-                            <option key={c._id} value={c._id}>{c.path}</option>
-                          ))}
-                        </select>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          disabled={selectedRowIndices.length === 0 || !batchCategoryId}
-                          onClick={applyBatchCategory}
-                          className="px-4 py-2 text-sm font-bold whitespace-nowrap shadow-sm disabled:opacity-50"
-                        >
-                          تطبيق الفئة على ({selectedRowIndices.length})
-                        </Button>
-                      </div>
-
-                      <div className="h-6 w-px bg-slate-300 hidden md:block"></div>
-
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={batchCustodianName}
-                          onChange={(e) => setBatchCustodianName(e.target.value)}
-                          className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500 shadow-sm"
-                        >
-                          <option value="">مسؤول عهدة للمجموعة...</option>
-                          {employees.map((emp: any) => (
-                            <option key={emp._id} value={emp.name}>
-                              {emp.name} {emp.isOffice ? '(مكتب/مخزن)' : ''}
-                            </option>
-                          ))}
-                        </select>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={selectedRowIndices.length === 0}
-                          onClick={applyBatchCustodian}
-                          className="px-4 py-2 text-sm font-bold whitespace-nowrap border-slate-300 disabled:opacity-50"
-                        >
-                          تطبيق العهدة
-                        </Button>
-                      </div>
+                    <div>
+                      <h4 className="font-extrabold text-slate-900 text-base">المطابقة والتحديث الذكي مع بيانات المشروع (Smart Diff Reconciliation)</h4>
+                      <p className="text-slate-600 text-xs mt-0.5">
+                        سيقوم النظام بمقارنة الملف المرفوع مع الأصول الحالية بالمشروع لمعرفة الأصول المعدلة، الجديدة، والمطابقة قبل الحفظ.
+                      </p>
                     </div>
                   </div>
+                  <Button
+                    type="button"
+                    onClick={handleStartReconcile}
+                    disabled={isReconciling}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-md flex items-center gap-2 whitespace-nowrap"
+                  >
+                    {isReconciling ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        جاري مطابقة التغييرات...
+                      </>
+                    ) : (
+                      <>
+                        <GitCompare className="w-5 h-5" />
+                        بدء المقارنة والتحديث الذكي
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
 
-                  <div className="border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
-                    <table className="w-full border-collapse bg-white text-right">
-                      <thead>
-                        <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-100 text-sm">
-                          <th className="p-4 w-10 text-center">
-                            <input 
-                              type="checkbox" 
-                              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                              checked={parsedAssets.length > 0 && selectedRowIndices.length === parsedAssets.length}
-                              onChange={(e) => {
-                                if (e.target.checked) setSelectedRowIndices(parsedAssets.map((_, i) => i));
-                                else setSelectedRowIndices([]);
-                              }}
-                            />
-                          </th>
-                          <th className="p-4 w-12 text-center">م</th>
-                          <th className="p-4">الصنف</th>
-                          <th className="p-4">الفئة</th>
-                          <th className="p-4 w-24">الرصيد</th>
-                          <th className="p-4 w-44">الرقم التسلسلي</th>
-                          <th className="p-4">المسؤول عن العهده</th>
-                          <th className="p-4 w-28 text-center">الحالة</th>
-                          <th className="p-4">الملاحظات</th>
-                          <th className="p-4 w-12 text-center">حذف</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-                        {parsedAssets.slice(0, 100).map((asset, i) => {
-                          const isSelected = selectedRowIndices.includes(i);
-                          return (
-                            <tr key={i} className={`transition-colors ${isSelected ? 'bg-blue-50/70 hover:bg-blue-50' : 'hover:bg-slate-50/50'}`}>
-                              <td className="p-4 text-center">
-                                <input 
-                                  type="checkbox" 
-                                  className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                  checked={isSelected}
+              {/* Smart Reconciliation Results View */}
+              {reconcileResult && (
+                <div className="space-y-8 animate-fadeIn border-t border-slate-200 pt-8">
+                  
+                  {/* Summary KPI Cards */}
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm border border-slate-800">
+                      <div className="text-slate-400 text-xs font-semibold mb-1">إجمالي بالملف</div>
+                      <div className="text-3xl font-extrabold">{reconcileResult.summary.totalInFile}</div>
+                    </div>
+                    <div 
+                      onClick={() => setReconcileFilter('modified')}
+                      className={`bg-amber-50 border rounded-2xl p-5 shadow-sm cursor-pointer transition-all ${reconcileFilter === 'modified' ? 'ring-2 ring-amber-500 shadow-md bg-amber-100/80' : 'border-amber-200 hover:border-amber-400'}`}
+                    >
+                      <div className="text-amber-800 text-xs font-bold mb-1 flex items-center gap-1">
+                        <Edit3 className="w-4 h-4 text-amber-600" />
+                        تم تعديل بياناتها 🟡
+                      </div>
+                      <div className="text-3xl font-extrabold text-amber-900">{reconcileResult.summary.modifiedCount}</div>
+                    </div>
+                    <div 
+                      onClick={() => setReconcileFilter('new')}
+                      className={`bg-emerald-50 border rounded-2xl p-5 shadow-sm cursor-pointer transition-all ${reconcileFilter === 'new' ? 'ring-2 ring-emerald-500 shadow-md bg-emerald-100/80' : 'border-emerald-200 hover:border-emerald-400'}`}
+                    >
+                      <div className="text-emerald-800 text-xs font-bold mb-1 flex items-center gap-1">
+                        <PlusCircle className="w-4 h-4 text-emerald-600" />
+                        أصول جديدة للإضافة 🟢
+                      </div>
+                      <div className="text-3xl font-extrabold text-emerald-900">{reconcileResult.summary.newCount}</div>
+                    </div>
+                    <div 
+                      onClick={() => setReconcileFilter('unchanged')}
+                      className={`bg-slate-50 border rounded-2xl p-5 shadow-sm cursor-pointer transition-all ${reconcileFilter === 'unchanged' ? 'ring-2 ring-slate-400 shadow-md bg-slate-100' : 'border-slate-200 hover:border-slate-300'}`}
+                    >
+                      <div className="text-slate-600 text-xs font-semibold mb-1">مطابقة دون تغيير ⚪</div>
+                      <div className="text-3xl font-extrabold text-slate-800">{reconcileResult.summary.unchangedCount}</div>
+                    </div>
+                    <div 
+                      onClick={() => setReconcileFilter('missing')}
+                      className={`bg-rose-50 border rounded-2xl p-5 shadow-sm cursor-pointer transition-all ${reconcileFilter === 'missing' ? 'ring-2 ring-rose-500 shadow-md bg-rose-100/80' : 'border-rose-200 hover:border-rose-400'}`}
+                    >
+                      <div className="text-rose-800 text-xs font-bold mb-1 flex items-center gap-1">
+                        <AlertTriangle className="w-4 h-4 text-rose-600" />
+                        غير موجودة بالملف 🔴
+                      </div>
+                      <div className="text-3xl font-extrabold text-rose-900">{reconcileResult.summary.missingCount}</div>
+                    </div>
+                  </div>
+
+                  {/* Filter Navigation Tabs & Apply Button */}
+                  <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-b border-slate-200 pb-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setReconcileFilter('all')}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${reconcileFilter === 'all' ? 'bg-blue-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                      >
+                        الكل ({reconcileResult.summary.totalInFile})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReconcileFilter('modified')}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${reconcileFilter === 'modified' ? 'bg-amber-600 text-white shadow' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'}`}
+                      >
+                        الأصول المعدلة 🟡 ({reconcileResult.summary.modifiedCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReconcileFilter('new')}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${reconcileFilter === 'new' ? 'bg-emerald-600 text-white shadow' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'}`}
+                      >
+                        الأصول الجديدة 🟢 ({reconcileResult.summary.newCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReconcileFilter('unchanged')}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${reconcileFilter === 'unchanged' ? 'bg-slate-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                      >
+                        المطابقة ⚪ ({reconcileResult.summary.unchangedCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReconcileFilter('missing')}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${reconcileFilter === 'missing' ? 'bg-rose-600 text-white shadow' : 'bg-rose-50 text-rose-800 hover:bg-rose-100'}`}
+                      >
+                        المفقودة من الملف 🔴 ({reconcileResult.summary.missingCount})
+                      </button>
+                    </div>
+
+                    <Button
+                      type="button"
+                      onClick={handleApplyReconciliation}
+                      disabled={reconcileApply.isPending}
+                      className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold px-7 py-3 rounded-xl shadow-lg shadow-emerald-500/20 flex items-center gap-2"
+                    >
+                      {reconcileApply.isPending ? 'جاري الاعتماد وتحديث السيستم...' : '⚡ اعتماد وتطبيق التحديثات والمزامنة'}
+                    </Button>
+                  </div>
+
+                  {/* Reconciled Table */}
+                  {reconcileFilter !== 'missing' ? (
+                    <div className="overflow-x-auto border border-slate-200 rounded-2xl shadow-sm bg-white">
+                      <table className="w-full text-sm text-right text-slate-700">
+                        <thead className="bg-slate-100/90 text-slate-800 font-bold border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-3 text-center">#</th>
+                            <th className="px-4 py-3">حالة المطابقة</th>
+                            <th className="px-4 py-3">معرف النظام</th>
+                            <th className="px-4 py-3">اسم الأصل</th>
+                            <th className="px-4 py-3">مقارنة التغييرات والتفاصيل (القديم ➔ الجديد)</th>
+                            <th className="px-4 py-3">العهدة الحالية</th>
+                            <th className="px-4 py-3">الكمية</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {reconcileResult.items
+                            .filter((item: any) => reconcileFilter === 'all' || item.status === reconcileFilter)
+                            .map((item: any, idx: number) => (
+                              <tr key={item.tempId} className={`hover:bg-slate-50/80 transition-colors ${item.status === 'modified' ? 'bg-amber-50/40' : item.status === 'new' ? 'bg-emerald-50/40' : ''}`}>
+                                <td className="px-4 py-3 text-center font-bold text-slate-500">{idx + 1}</td>
+                                <td className="px-4 py-3">
+                                  {item.status === 'modified' && (
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                      <Edit3 className="w-3.5 h-3.5 text-amber-600" />
+                                      تم التعديل 🟡
+                                    </span>
+                                  )}
+                                  {item.status === 'new' && (
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                      <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                      أصل جديد 🟢
+                                    </span>
+                                  )}
+                                  {item.status === 'unchanged' && (
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                      مطابق ⚪
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 font-mono text-xs font-bold text-blue-700">
+                                  {item.systemId || item.dbData?.systemId || '- (سيتم توليده)'}
+                                </td>
+                                <td className="px-4 py-3 font-bold text-slate-900">
+                                  {item.fileData.name}
+                                </td>
+                                <td className="px-4 py-3">
+                                  {item.status === 'modified' && item.changes.length > 0 ? (
+                                    <div className="space-y-1">
+                                      {item.changes.map((ch: any, cIdx: number) => (
+                                        <div key={cIdx} className="text-xs flex items-center gap-1.5 bg-amber-100/60 text-amber-950 px-2 py-1 rounded-lg border border-amber-200/80">
+                                          <span className="font-bold text-amber-900">{ch.label}:</span>
+                                          <span className="line-through text-slate-400">{String(ch.oldValue)}</span>
+                                          <span className="text-amber-700 font-bold">➔</span>
+                                          <span className="font-extrabold text-blue-700">{String(ch.newValue)}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  ) : item.status === 'new' ? (
+                                    <span className="text-xs text-emerald-700 font-medium">أصل جديد سينضاف للمشروع</span>
+                                  ) : (
+                                    <span className="text-xs text-slate-400">لا توجد تغييرات</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-slate-700 font-medium">
+                                  {item.fileData.custodianName || item.dbData?.custodianName || 'لا يوجد'}
+                                </td>
+                                <td className="px-4 py-3 font-bold text-slate-800">
+                                  {item.fileData.quantity}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    /* Missing Assets View */
+                    <div className="overflow-hidden border border-rose-200 rounded-2xl shadow-sm bg-white">
+                      <div className="p-4 bg-rose-50 border-b border-rose-100 flex items-center justify-between text-rose-800 text-sm font-bold">
+                        <span>هذه الأصول مسجلة حالياً بالسيستم للمشروع ولكن لم يضمها ملف الإكسيل المرفوع:</span>
+                        <span className="text-xs text-rose-600 font-normal">يمكنك تحديد أي منها لتعطيله من السجلات</span>
+                      </div>
+                      <table className="w-full text-sm text-right text-slate-700">
+                        <thead className="bg-slate-100 text-slate-800 font-bold">
+                          <tr>
+                            <th className="px-4 py-3 text-center">تعطيل؟</th>
+                            <th className="px-4 py-3">معرف النظام</th>
+                            <th className="px-4 py-3">اسم الأصل</th>
+                            <th className="px-4 py-3">العهدة الحالية</th>
+                            <th className="px-4 py-3">الكمية المسجلة</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {reconcileResult.missingAssets.map((miss: any) => (
+                            <tr key={miss.assetId} className="hover:bg-rose-50/40 transition-colors">
+                              <td className="px-4 py-3 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedMissingAssetIds.includes(miss.assetId)}
                                   onChange={(e) => {
-                                    if (e.target.checked) setSelectedRowIndices(prev => [...prev, i]);
-                                    else setSelectedRowIndices(prev => prev.filter(idx => idx !== i));
+                                    if (e.target.checked) {
+                                      setSelectedMissingAssetIds([...selectedMissingAssetIds, miss.assetId]);
+                                    } else {
+                                      setSelectedMissingAssetIds(selectedMissingAssetIds.filter(id => id !== miss.assetId));
+                                    }
                                   }}
+                                  className="w-4 h-4 rounded border-rose-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
                                 />
                               </td>
-                              <td className="p-4 text-center font-mono text-slate-400">{asset.index}</td>
+                              <td className="px-4 py-3 font-mono text-xs font-bold text-rose-700">{miss.systemId}</td>
+                              <td className="px-4 py-3 font-bold text-slate-900">{miss.name}</td>
+                              <td className="px-4 py-3 text-slate-700">{miss.custodianName || 'لا يوجد'}</td>
+                              <td className="px-4 py-3 font-bold">{miss.quantity}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
 
-                            <td className="p-4">
-                              <input
-                                type="text"
-                                value={asset.name}
-                                onChange={(e) => updateAsset(i, 'name', e.target.value)}
-                                className={`w-full px-2 py-1 text-sm border rounded focus:ring-2 focus:ring-blue-500 font-bold ${
-                                  parsedAssets.filter(a => a.name && asset.name && a.name.trim().toLowerCase() === asset.name.trim().toLowerCase()).length > 1
-                                    ? 'border-amber-400 bg-amber-50/50'
-                                    : 'border-slate-200'
-                                }`}
-                              />
-                              {parsedAssets.filter(a => a.name && asset.name && a.name.trim().toLowerCase() === asset.name.trim().toLowerCase()).length > 1 && (
-                                <span className="text-[10px] text-amber-700 font-bold block mt-1">⚠️ مكرر الشيت</span>
-                              )}
-                            </td>
+                </div>
+              )}
 
-                            <td className="p-4">
-                              <select
-                                value={asset.categoryId || ''}
-                                onChange={(e) => updateAsset(i, 'categoryId', e.target.value)}
-                                className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:ring-2 focus:ring-blue-500"
-                              >
-                                <option value="">الفئة الافتراضية للملف</option>
-                                {Array.from(new Map(categories.map((c: any) => [c.name, c])).values()).map((c: any) => (
-                                  <option key={c._id} value={c._id}>{c.path}</option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="p-4">
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="number"
-                                  step="any"
-                                  min="0.001"
-                                  value={asset.quantity}
-                                  onChange={(e) => updateAsset(i, 'quantity', e.target.value)}
-                                  className="w-16 px-1.5 py-1 text-sm border border-slate-200 rounded text-center focus:ring-2 focus:ring-blue-500 font-bold"
-                                />
-                                <span className="text-xs text-slate-400">{asset.unit || 'عدد'}</span>
-                              </div>
-                            </td>
-                            <td className="p-4">
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="text"
-                                  value={asset.serialNumber || ''}
-                                  onChange={(e) => updateAsset(i, 'serialNumber', e.target.value)}
-                                  placeholder="بدون"
-                                  className="w-full px-2 py-1 text-sm border border-slate-200 rounded font-mono focus:ring-2 focus:ring-blue-500"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => updateAsset(i, 'serialNumber', generateSN())}
-                                  className="p-1 text-slate-400 hover:text-blue-500 transition-colors"
-                                  title="توليد رقم تسلسلي عشوائي"
-                                >
-                                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89M9 11l3 3L22 4" />
-                                  </svg>
-                                </button>
-                              </div>
-                            </td>
-                            <td className="p-4">
-                              <select
-                                value={asset.custodianName || ''}
-                                onChange={(e) => updateAsset(i, 'custodianName', e.target.value)}
-                                className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:ring-2 focus:ring-blue-500"
-                              >
-                                <option value="">بدون مسؤول عهدة (في المخزن)</option>
-                                {employees.map((emp: any) => (
-                                  <option key={emp._id} value={emp.name}>
-                                    {emp.name} {emp.isOffice ? '(مكتب/مخزن/جهة)' : ''}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="p-4 text-center">
-                              <select
-                                value={asset.condition}
-                                onChange={(e) => updateAsset(i, 'condition', e.target.value)}
-                                className="px-2 py-1 text-sm border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 bg-white"
-                              >
-                                <option value="excellent">ممتاز</option>
-                                <option value="good">جيد</option>
-                                <option value="needs_repair">بحاجة لصيانة</option>
-                                <option value="bad">تالف / رديء</option>
-                              </select>
-                            </td>
-                            <td className="p-4">
+              {/* Standard Import Table view (when no reconcileResult active) */}
+              {parsedAssets.length > 0 && !reconcileResult && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between bg-slate-50 p-4 rounded-xl">
+                    <h3 className="font-bold text-slate-800">الأصول المستخرجة ({parsedAssets.length})</h3>
+                    <Button
+                      type="submit"
+                      disabled={bulkCreateAssets.isPending}
+                      className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-sm"
+                    >
+                      {bulkCreateAssets.isPending ? 'جاري الاستيراد...' : 'استيراد جديد مباشرة دون مطابقة'}
+                    </Button>
+                  </div>
+
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-sm text-right text-slate-700">
+                      <thead className="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
+                        <tr>
+                          <th className="px-4 py-3 text-center">#</th>
+                          <th className="px-4 py-3">اسم الأصل</th>
+                          <th className="px-4 py-3">الكمية</th>
+                          <th className="px-4 py-3">العهدة</th>
+                          <th className="px-4 py-3">الملاحظات</th>
+                          <th className="px-4 py-3 text-center">حذف</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {parsedAssets.map((asset, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50">
+                            <td className="px-4 py-2 text-center text-slate-500 font-bold">{idx + 1}</td>
+                            <td className="px-4 py-2 font-bold text-slate-900">{asset.name}</td>
+                            <td className="px-4 py-2">
                               <input
-                                type="text"
-                                value={asset.notes || ''}
-                                onChange={(e) => updateAsset(i, 'notes', e.target.value)}
-                                className="w-full px-2 py-1 text-sm border border-slate-200 rounded focus:ring-2 focus:ring-blue-500"
-                                placeholder="ملاحظات..."
+                                type="number"
+                                value={asset.quantity}
+                                onChange={(e) => updateAsset(idx, 'quantity', e.target.value)}
+                                className="w-20 px-2 py-1 border border-slate-300 rounded font-bold text-center"
                               />
                             </td>
-                            <td className="p-4 text-center">
+                            <td className="px-4 py-2">
+                              <input
+                                type="text"
+                                value={asset.custodianName}
+                                onChange={(e) => updateAsset(idx, 'custodianName', e.target.value)}
+                                placeholder="اسم العهدة"
+                                className="w-40 px-2 py-1 border border-slate-300 rounded"
+                              />
+                            </td>
+                            <td className="px-4 py-2 text-xs text-slate-500">{asset.notes || '-'}</td>
+                            <td className="px-4 py-2 text-center">
                               <button
                                 type="button"
-                                onClick={() => removeRow(i)}
-                                className="text-slate-400 hover:text-red-500 transition-colors p-1"
+                                onClick={() => removeRow(idx)}
+                                className="text-red-500 hover:text-red-700 p-1"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-
+                        ))}
+                      </tbody>
                     </table>
-                    {parsedAssets.length > 100 && (
-                      <div className="p-3 text-center text-sm text-slate-500 bg-slate-50 border-t border-slate-200">
-                        عرض أول 100 أصل فقط من إجمالي {parsedAssets.length}
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
 
-              <div className="flex gap-4 pt-6 border-t border-slate-100">
-                <Button 
-                  variant="success" 
-                  type="submit" 
-                  disabled={bulkCreateAssets.isPending || parsedAssets.length === 0 || !selectedProjectId}
-                  className="px-8 py-3 font-bold shadow-md shadow-green-500/20 hover:shadow-lg hover:shadow-green-500/30 transition-all flex items-center gap-2 disabled:opacity-50"
-                >
-                  {bulkCreateAssets.isPending ? 'جاري الاستيراد...' : <><CheckCircle2 className="w-5 h-5" /> بدء الاستيراد</>}
-                </Button>
-                <Button 
-                  type="button"
-                  variant="secondary" 
-                  onClick={() => setParsedAssets([])}
-                  className="px-8 py-3 font-semibold"
-                >
-                  مسح البيانات
-                </Button>
-              </div>
             </form>
           </CardBody>
         </Card>
