@@ -85,7 +85,7 @@ export const useReconcilePreview = () => {
 export const useReconcileApply = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { projectId: string; newItems?: any[]; modifiedItems?: any[]; deactivateAssetIds?: string[] }) => {
+    mutationFn: async (data: { projectId: string; selectedCategoryId?: string; newItems?: any[]; modifiedItems?: any[]; deactivateAssetIds?: string[] }) => {
       const response = await api.post('/assets/reconcile-apply', data);
       return response.data;
     },

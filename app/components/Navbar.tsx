@@ -34,6 +34,10 @@ export default function Navbar() {
   // Hide Navbar completely for unauthenticated visitors (e.g. public QR scans)
   if (!user) return null;
 
+  // Hide Navbar on the public company/QR landing page
+  if (pathname === '/company' || pathname.startsWith('/company/')) return null;
+
+
   const navItems = [
     { href: '/dashboard', label: 'الرئيسية', icon: Home, roles: ['admin', 'site_manager', 'viewer'] },
     { href: '/assets', label: 'الأصول', icon: Package, roles: ['admin', 'site_manager', 'viewer'] },
