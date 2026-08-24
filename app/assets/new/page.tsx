@@ -32,11 +32,12 @@ export default function NewAssetPage() {
     vendor: string;
     notes: string;
     image: string;
+    specifications: Record<string, string>;
   }
 
   // Dynamic array of assets to be created
   const [assetsList, setAssetsList] = useState<NewAssetFormItem[]>([
-    { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '', image: '' }
+    { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '', image: '', specifications: {} }
   ]);
 
   const bulkCreateAssets = useBulkCreateAssets();
@@ -56,16 +57,27 @@ export default function NewAssetPage() {
     }
   }, [projectsData, user]);
 
-  const handleAssetChange = (index: number, field: string, value: string) => {
+  const handleAssetChange = (index: number, field: string, value: any) => {
     const newList = [...assetsList];
-    newList[index] = { ...newList[index], [field]: value };
+    if (field.startsWith('specifications.')) {
+      const specField = field.split('.')[1];
+      newList[index] = { 
+        ...newList[index], 
+        specifications: { 
+          ...newList[index].specifications, 
+          [specField]: value 
+        } 
+      };
+    } else {
+      newList[index] = { ...newList[index], [field]: value };
+    }
     setAssetsList(newList);
   };
 
   const addAssetRow = () => {
     setAssetsList([
       ...assetsList,
-      { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '', image: '' }
+      { categoryId: '', name: '', quantity: 1, serialNumber: generateSN(), condition: 'good', custodianName: '', purchaseDate: '', purchaseCost: '', vendor: '', notes: '', image: '', specifications: {} }
     ]);
   };
 
@@ -429,6 +441,127 @@ export default function NewAssetPage() {
                           className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm resize-none"
                         />
                       </div>
+                      {/* Vehicle Specifications */}
+                      {categories.find((c: any) => c._id === asset.categoryId)?.name === 'مركبات' && (
+                        <div className="lg:col-span-4 bg-slate-50 p-6 rounded-2xl border border-slate-200 mt-4">
+                          <h4 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <span className="w-1.5 h-6 bg-blue-500 rounded-full inline-block"></span>
+                            بيانات المركبة (رخصة السيارة)
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">رقم اللوحة</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.plateNumber || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.plateNumber', e.target.value)}
+                                placeholder="مثال: س ى م 6121"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">المالك</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.owner || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.owner', e.target.value)}
+                                placeholder="مثال: اوميجا للمقاولات والتجاره"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">الماركة</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.make || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.make', e.target.value)}
+                                placeholder="مثال: شينراي"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">الطراز</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.model || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.model', e.target.value)}
+                                placeholder="مثال: X30"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">الموديل (سنة الصنع)</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.year || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.year', e.target.value)}
+                                placeholder="مثال: 2026"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">رقم الموتور</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.motorNumber || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.motorNumber', e.target.value)}
+                                placeholder="رقم الموتور"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2 lg:col-span-2">
+                              <label className="block text-sm font-semibold text-slate-700">رقم الشاسيه</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.chassisNumber || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.chassisNumber', e.target.value)}
+                                placeholder="رقم الشاسيه"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">السعة (سم3)</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.capacity || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.capacity', e.target.value)}
+                                placeholder="مثال: 1499"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">اللون</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.color || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.color', e.target.value)}
+                                placeholder="مثال: ابيض"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">السلندرات</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.cylinders || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.cylinders', e.target.value)}
+                                placeholder="مثال: 4"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="block text-sm font-semibold text-slate-700">الوقود</label>
+                              <input
+                                type="text"
+                                value={asset.specifications.fuel || ''}
+                                onChange={(e) => handleAssetChange(index, 'specifications.fuel', e.target.value)}
+                                placeholder="مثال: بنزين"
+                                className="w-full px-4 py-2.5 bg-white border border-slate-300 text-slate-900 font-bold placeholder:text-slate-400 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

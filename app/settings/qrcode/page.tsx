@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useProtectedRoute } from '@/app/hooks/useProtected';
 import { Loading } from '@/app/components';
 import { QrCode, Download, Printer, Settings2, Eye, Copy, Check, RefreshCw } from 'lucide-react';
+import api from '@/app/lib/api';
 
 const DEFAULT_LINKS = {
   facebook: 'https://facebook.com/OmegaContractors',
@@ -13,6 +14,7 @@ const DEFAULT_LINKS = {
 };
 
 const QR_SIZES = [200, 300, 400, 500];
+const COMPANY_PAGE_URL = process.env.NEXT_PUBLIC_COMPANY_PAGE_URL || 'http://localhost:3000/company';
 
 function getQrUrl(data: string, size: number) {
   return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(data)}&bgcolor=ffffff&color=1e3a5f&qzone=2&format=png`;
@@ -22,18 +24,28 @@ export default function QRCodeSettingsPage() {
   const { user, isLoading: authLoading } = useProtectedRoute();
   const [links, setLinks] = useState(DEFAULT_LINKS);
   const [qrSize, setQrSize] = useState(300);
-  const [baseUrl, setBaseUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<'preview' | 'settings'>('preview');
   const printRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setBaseUrl(window.location.origin);
-    }
+    let mounted = true;
+    api.get('/company-settings')
+      .then(res => {
+        if (!mounted) return;
+        const s = res.data;
+        setLinks({
+          facebook: s.facebook || DEFAULT_LINKS.facebook,
+          instagram: s.instagram || DEFAULT_LINKS.instagram,
+          whatsapp: s.whatsapp || DEFAULT_LINKS.whatsapp,
+          email: s.email ? `mailto:${s.email}` : DEFAULT_LINKS.email,
+        });
+      })
+      .catch(() => { });
+    return () => { mounted = false; };
   }, []);
 
-  const companyPageUrl = `${baseUrl}/company`;
+  const companyPageUrl = COMPANY_PAGE_URL;
   const qrImageUrl = getQrUrl(companyPageUrl, qrSize);
 
   const handleCopy = async () => {

@@ -17,7 +17,7 @@ function EmployeesContent() {
   const [filterProjectId, setFilterProjectId] = useState(searchParams.get('project') || '');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [page, setPage] = useState(parseInt(searchParams.get('page') || '1'));
-  const [employeesList, setEmployeesList] = useState<any[]>([{ name: '', department: '', isOffice: false, members: [], memberSearch: '' }]);
+  const [employeesList, setEmployeesList] = useState<any[]>([{ name: '', employeeCode: '', department: '', isOffice: false, members: [], memberSearch: '' }]);
 
   // Sync state changes to URL search parameters
   useEffect(() => {
@@ -114,6 +114,7 @@ function EmployeesContent() {
         id: editingEmployee._id,
         data: {
           name: editingEmployee.name,
+          employeeCode: editingEmployee.employeeCode,
           department: editingEmployee.department,
           projectId: primaryPid,
           projectIds: pIds,
@@ -141,7 +142,7 @@ function EmployeesContent() {
   };
 
   const addEmployeeRow = () => {
-    setEmployeesList([...employeesList, { name: '', department: '', isOffice: false, members: [], memberSearch: '' }]);
+    setEmployeesList([...employeesList, { name: '', employeeCode: '', department: '', isOffice: false, members: [], memberSearch: '' }]);
   };
 
   const removeEmployeeRow = (index: number) => {
@@ -159,7 +160,7 @@ function EmployeesContent() {
     try {
       await createEmployee.mutateAsync({ projectId, employees: validEmployees });
       setShowAddForm(false);
-      setEmployeesList([{ name: '', department: '' }]);
+      setEmployeesList([{ name: '', employeeCode: '', department: '' }]);
     } catch (error) {
       alert('فشل إضافة الموظفين');
     }
@@ -234,7 +235,7 @@ function EmployeesContent() {
                 <div className="space-y-4">
                   {employeesList.map((emp, index) => (
                     <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end p-4 bg-slate-50 rounded-xl border border-slate-200">
-                      <div className={emp.isOffice ? "md:col-span-12" : "md:col-span-5"}>
+                      <div className={emp.isOffice ? "md:col-span-12" : "md:col-span-4"}>
                         <label className="block text-sm font-bold text-slate-700 mb-1">
                           {emp.isOffice ? 'اسم المكتب / المخزن / الكيان *' : 'اسم الموظف / أمين المخزن *'}
                         </label>
@@ -248,22 +249,34 @@ function EmployeesContent() {
                         />
                       </div>
                       {!emp.isOffice && (
-                        <div className="md:col-span-5">
-                          <label className="block text-sm font-bold text-slate-700 mb-1">القسم (اختياري)</label>
-                          <input
-                            type="text"
-                            list="departments-list"
-                            value={emp.department}
-                            onChange={(e) => handleEmployeeChange(index, 'department', e.target.value)}
-                            className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-slate-900 font-bold"
-                            placeholder="اختر أو اكتب قسم جديد..."
-                          />
-                          <datalist id="departments-list">
-                            {existingDepartments.map((dept: any, i) => (
-                              <option key={i} value={dept} />
-                            ))}
-                          </datalist>
-                        </div>
+                        <>
+                          <div className="md:col-span-3">
+                            <label className="block text-sm font-bold text-slate-700 mb-1">كود الموظف (اختياري)</label>
+                            <input
+                              type="text"
+                              value={emp.employeeCode || ''}
+                              onChange={(e) => handleEmployeeChange(index, 'employeeCode', e.target.value)}
+                              className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-slate-900 font-bold font-mono tracking-wide"
+                              placeholder="مثال: EMP-001"
+                            />
+                          </div>
+                          <div className="md:col-span-4">
+                            <label className="block text-sm font-bold text-slate-700 mb-1">القسم (اختياري)</label>
+                            <input
+                              type="text"
+                              list="departments-list"
+                              value={emp.department}
+                              onChange={(e) => handleEmployeeChange(index, 'department', e.target.value)}
+                              className="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-slate-900 font-bold"
+                              placeholder="اختر أو اكتب قسم جديد..."
+                            />
+                            <datalist id="departments-list">
+                              {existingDepartments.map((dept: any, i) => (
+                                <option key={i} value={dept} />
+                              ))}
+                            </datalist>
+                          </div>
+                        </>
                       )}
                       
                       {/* Is Office Checkbox */}
@@ -363,6 +376,7 @@ function EmployeesContent() {
                 <TableHead>
                   <TableRow className="text-right" dir="rtl">
                     <TableCell header>المستلم / الجهة</TableCell>
+                    <TableCell header>كود الموظف</TableCell>
                     <TableCell header>المشروع</TableCell>
                     <TableCell header>القسم</TableCell>
                     <TableCell header>إجراءات</TableCell>
@@ -372,6 +386,7 @@ function EmployeesContent() {
                   {employees.map((emp: any) => (
                     <TableRow key={emp._id} className="text-right" dir="rtl">
                       <TableCell className="font-bold text-slate-900">{emp.name}</TableCell>
+                      <TableCell className="font-mono font-bold text-slate-700 text-sm">{emp.employeeCode || <span className="text-slate-300">—</span>}</TableCell>
                       <TableCell className="text-slate-800">
                         {emp.projectIds && emp.projectIds.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
@@ -407,6 +422,7 @@ function EmployeesContent() {
                               setEditingEmployee({
                                 _id: emp._id,
                                 name: emp.name,
+                                employeeCode: emp.employeeCode || '',
                                 department: emp.department || '',
                                 projectId: pIds[0] || '',
                                 projectIds: pIds,
@@ -490,22 +506,34 @@ function EmployeesContent() {
                   />
                 </div>
                 {!editingEmployee.isOffice && (
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1">القسم / الوظيفة (اختياري)</label>
-                    <input
-                      type="text"
-                      list="edit-departments-list"
-                      value={editingEmployee.department}
-                      onChange={(e) => setEditingEmployee({...editingEmployee, department: e.target.value})}
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold"
-                      placeholder="اختر أو اكتب قسم جديد..."
-                    />
-                    <datalist id="edit-departments-list">
-                      {existingDepartments.map((dept: any, i) => (
-                        <option key={i} value={dept} />
-                      ))}
-                    </datalist>
-                  </div>
+                  <>
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1">كود الموظف (اختياري)</label>
+                      <input
+                        type="text"
+                        value={editingEmployee.employeeCode || ''}
+                        onChange={(e) => setEditingEmployee({...editingEmployee, employeeCode: e.target.value})}
+                        className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold font-mono tracking-wide"
+                        placeholder="مثال: EMP-001"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1">القسم / الوظيفة (اختياري)</label>
+                      <input
+                        type="text"
+                        list="edit-departments-list"
+                        value={editingEmployee.department}
+                        onChange={(e) => setEditingEmployee({...editingEmployee, department: e.target.value})}
+                        className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold"
+                        placeholder="اختر أو اكتب قسم جديد..."
+                      />
+                      <datalist id="edit-departments-list">
+                        {existingDepartments.map((dept: any, i) => (
+                          <option key={i} value={dept} />
+                        ))}
+                      </datalist>
+                    </div>
+                  </>
                 )}
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-1">المشاريع التابع لها (يمكن اختيار أكثر من مشروع) *</label>

@@ -30,6 +30,13 @@ import {
 import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 
+// All measurement units used across Omega projects (Arabic)
+const UNIT_OPTIONS = [
+  'عدد', 'بستله', 'كرتونه', 'لفه', 'جركن', 'شيكاره', 'عبوه', 'مجموعه',
+  'لوح', 'علبه', 'جالون', 'زجاجه', 'سيخ', 'بكره', 'كيس', 'طن',
+  'متر', 'كغ', 'لتر', 'متر مربع', 'طقم', 'دسته', 'ملف', 'قطعه',
+];
+
 export default function ImportDocxPage() {
   const { user, isLoading: authLoading } = useProtectedRoute();
   const router = useRouter();
@@ -49,6 +56,7 @@ export default function ImportDocxPage() {
 
   const [parsedAssets, setParsedAssets] = useState<any[]>([]);
   const [isParsing, setIsParsing] = useState(false);
+  const [isCategorizing, setIsCategorizing] = useState(false);
   const [error, setError] = useState('');
   
   const [selectedRowIndices, setSelectedRowIndices] = useState<number[]>([]);
@@ -123,9 +131,10 @@ export default function ImportDocxPage() {
     const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
     const isExcel = ['.xlsx', '.xls', '.csv'].includes(ext);
     const isDocx = ext === '.docx';
+    const isJson = ext === '.json';
 
-    if (!isExcel && !isDocx) {
-      setError('يرجى اختيار ملف بصيغة Excel (.xlsx, .xls) أو Word (.docx)');
+    if (!isExcel && !isDocx && !isJson) {
+      setError('يرجى اختيار ملف بصيغة Excel (.xlsx, .xls)، Word (.docx)، أو JSON (.json)');
       return;
     }
 
@@ -134,6 +143,18 @@ export default function ImportDocxPage() {
     setReconcileResult(null);
 
     try {
+      // --- JSON file handling (e.g. shrouk_inventory_final.json) ---
+      if (isJson) {
+        const text = await file.text();
+        const json = JSON.parse(text);
+        if (!Array.isArray(json) || json.length === 0) {
+          throw new Error('الملف فارغ أو ليس مصفوفة JSON صحيحة');
+        }
+        handleJsonImport(json);
+        setIsParsing(false);
+        return;
+      }
+
       if (isExcel) {
         const arrayBuffer = await file.arrayBuffer();
         const workbook = XLSX.read(arrayBuffer, { type: 'array' });
@@ -313,6 +334,137 @@ export default function ImportDocxPage() {
     }
   };
 
+  const cleanCorruptedAsset = (rawName: string, rawQty: number, rawUnit: string) => {
+    let name = rawName.trim();
+    let qty = rawQty;
+    let unit = rawUnit;
+
+    // Fix common OCR typo "افه" -> "لفة" at the beginning of names
+    if (name.startsWith('افه ')) {
+      name = name.replace(/^افه /, 'لفة ');
+      unit = 'لفه';
+    }
+
+    // Handle completely collapsed lines like "1افه33", "100عدد33", "33عدد6"
+    // Format: [Quantity][Unit][LineNumber]
+    const collapsedRegex = /^(\d+)(افه|لفه|عدد|شيكاره|بستله|جالون|عبوه|زجاجه|كرتونه|جركن|طقم|سيخ|لوح)(\d+)$/;
+    const match = name.match(collapsedRegex);
+    
+    if (match) {
+      qty = Number(match[1]);
+      unit = match[2] === 'افه' ? 'لفه' : match[2];
+      name = 'صنف غير محدد (يحتاج مراجعة)';
+    }
+
+    return { name, quantity: qty, unit };
+  };
+
+  // Handle JSON import (shrouk_inventory_final.json format)
+  const handleJsonImport = (jsonData: any[]) => {
+    const items = jsonData.map((item: any, idx: number) => {
+      const cleaned = cleanCorruptedAsset(
+        item.name || '', 
+        Number(item.quantity ?? 1), 
+        item.specifications?.unit || 'عدد'
+      );
+
+      return {
+        index: String(idx + 1),
+        systemId: item.systemId || '',
+        name: cleaned.name,
+        unit: cleaned.unit,
+        quantity: cleaned.quantity,
+        notes: item.notes || '',
+        vendor: '',
+        condition: item.condition || 'good',
+        serialNumber: item.serialNumber || '',
+        categoryId: '',
+        suggestedCategoryName: item.specifications?.categoryName || '',
+        custodianName: item.custodianName || '',
+      };
+    });
+    setParsedAssets(items);
+  };
+
+  const handleSmartCategorize = async () => {
+    if (!selectedProjectId) {
+      setError('يرجى اختيار المشروع أولاً لتطبيق التصنيف الذكي');
+      return;
+    }
+    
+    setIsCategorizing(true);
+    setError('');
+    
+    try {
+      const SMART_RULES = [
+        { name: 'دهانات ومعجون', keywords: ['فينو', 'ماستك', 'معجون', 'دهان', 'لاكيه', 'اسبراري', 'برايمر', 'غراء', 'تنر', 'الوان', 'فلتس'] },
+        { name: 'سيراميك وأحجار', keywords: ['سيراميك', 'بلاط', 'حجر', 'مايكا'] },
+        { name: 'عزل وكيماويات', keywords: ['عزل', 'ممبرين', 'سيكا', 'كيما بوكسي', 'جروت', 'جراوت', 'مصلب'] },
+        { name: 'حديد وتسليح', keywords: ['حديد', 'سيخ', 'واير', 'ميش', 'كانات', 'غطاء كانات', 'سقاله', 'كلبس'] },
+        { name: 'نجارة وأخشاب', keywords: ['خشب', 'مشربيه', 'باب', 'حلق', 'شباك', 'كالون', 'طبله'] },
+        { name: 'أثاث وأجهزة', keywords: ['مكتب', 'وحده', 'كرسي', 'ترابيزه', 'سرير', 'تلاجه', 'غساله', 'شعله', 'انبوبه'] },
+        { name: 'سباكة وصحي', keywords: ['مشترك', 'كوع', 'طبة', 'حوض', 'قاعدة', 'بانيو'] },
+        { name: 'كهرباء وحريق', keywords: ['سلك', 'فلكسبل', 'كشاف', 'انذار', 'رشاش', 'حساس'] },
+        { name: 'جبس بورد', keywords: ['جبس', 'ميتال', 'بلاطات', 'باب كشف'] },
+        { name: 'عدد وأدوات', keywords: ['صاروخ', 'تاره', 'بنطه', 'خواشه', 'شحم', 'زيت', 'بكره'] },
+        { name: 'أمن صناعي', keywords: ['حزام', 'خوذه', 'طفايه'] },
+        { name: 'مسامير ومثبتات', keywords: ['مسمار', 'فيشر', 'اكمن', 'عصفوره', 'تيش', 'ليدر', 'نهايه محاره', 'فرسبيكو'] },
+      ];
+
+      const currentCats = [...categories];
+      const updatedAssets = [...parsedAssets];
+      let newCategoriesCreated = 0;
+
+      for (let i = 0; i < updatedAssets.length; i++) {
+        const asset = updatedAssets[i];
+        if (asset.categoryId) continue;
+
+        let targetCatName = asset.suggestedCategoryName;
+
+        if (!targetCatName) {
+          for (const rule of SMART_RULES) {
+            if (rule.keywords.some(kw => asset.name.includes(kw))) {
+              targetCatName = rule.name;
+              break;
+            }
+          }
+        }
+
+        if (targetCatName) {
+          targetCatName = targetCatName.trim();
+          let existingCat = currentCats.find(c => c.name.toLowerCase() === targetCatName.toLowerCase());
+          
+          if (!existingCat) {
+            try {
+              const result = await createCategory.mutateAsync({ name: targetCatName, projectId: selectedProjectId });
+              if (result?.category) {
+                existingCat = result.category;
+                currentCats.push(existingCat);
+                newCategoriesCreated++;
+              }
+            } catch (err) {
+              console.error('Error creating category', targetCatName, err);
+            }
+          }
+
+          if (existingCat) {
+            asset.categoryId = existingCat._id;
+          }
+        }
+      }
+
+      setParsedAssets(updatedAssets);
+      if (newCategoriesCreated > 0) {
+        alert(`تم التصنيف الذكي بنجاح! تم إنشاء ${newCategoriesCreated} فئة جديدة تلقائياً.`);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setError('حدث خطأ أثناء التصنيف الذكي: ' + (err.message || ''));
+    } finally {
+      setIsCategorizing(false);
+    }
+  };
+
   const handleStartReconcile = async () => {
     if (!selectedProjectId) {
       setError('يرجى اختيار المشروع لمطابقة البيانات أولاً');
@@ -422,6 +574,7 @@ export default function ImportDocxPage() {
       name: assetGroup.name,
       quantity: typeof assetGroup.quantity === 'number' ? assetGroup.quantity : (parseFloat(assetGroup.quantity) || 1),
       condition: assetGroup.condition,
+      unit: assetGroup.unit || 'عدد',
       serialNumber: assetGroup.serialNumber,
       custodianName: assetGroup.custodianName,
       categoryId: assetGroup.categoryId || selectedCategoryId,
@@ -429,7 +582,7 @@ export default function ImportDocxPage() {
       notes: assetGroup.notes || '',
       specifications: {
         'ملاحظات': assetGroup.notes || '',
-        'الوحدة': assetGroup.unit || 'عدد'
+        'الوحدة': assetGroup.unit || 'عدد',
       },
       projectId: selectedProjectId,
     }));
@@ -491,7 +644,7 @@ export default function ImportDocxPage() {
               <div className="relative border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-10 text-center hover:bg-blue-50/30 transition-colors group">
                 <input
                   type="file"
-                  accept=".xlsx,.xls,.csv,.docx"
+                  accept=".xlsx,.xls,.csv,.docx,.json"
                   onChange={handleFileUpload}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
@@ -848,15 +1001,26 @@ export default function ImportDocxPage() {
               {/* Standard Import Table view (when no reconcileResult active) */}
               {parsedAssets.length > 0 && !reconcileResult && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between bg-slate-50 p-4 rounded-xl">
+                  <div className="flex flex-col md:flex-row items-center justify-between bg-slate-50 p-4 rounded-xl gap-4">
                     <h3 className="font-bold text-slate-800">الأصول المستخرجة ({parsedAssets.length})</h3>
-                    <Button
-                      type="submit"
-                      disabled={bulkCreateAssets.isPending}
-                      className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-sm"
-                    >
-                      {bulkCreateAssets.isPending ? 'جاري الاستيراد...' : 'استيراد جديد مباشرة دون مطابقة'}
-                    </Button>
+                    <div className="flex gap-3">
+                      <Button
+                        type="button"
+                        onClick={handleSmartCategorize}
+                        disabled={isCategorizing || !selectedProjectId}
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-sm flex items-center gap-2"
+                      >
+                        {isCategorizing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-300" />}
+                        {isCategorizing ? 'جاري التصنيف...' : 'تصنيف ذكي (تلقائي)'}
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={bulkCreateAssets.isPending}
+                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-sm"
+                      >
+                        {bulkCreateAssets.isPending ? 'جاري الاستيراد...' : 'استيراد جديد مباشرة'}
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="overflow-x-auto border border-slate-200 rounded-xl">
@@ -865,6 +1029,8 @@ export default function ImportDocxPage() {
                         <tr>
                           <th className="px-4 py-3 text-center">#</th>
                           <th className="px-4 py-3">اسم الأصل</th>
+                          <th className="px-4 py-3 min-w-[150px]">الفئة (التصنيف)</th>
+                          <th className="px-4 py-3">وحدة القياس</th>
                           <th className="px-4 py-3">الكمية</th>
                           <th className="px-4 py-3">العهدة</th>
                           <th className="px-4 py-3">الملاحظات</th>
@@ -876,6 +1042,29 @@ export default function ImportDocxPage() {
                           <tr key={idx} className="hover:bg-slate-50">
                             <td className="px-4 py-2 text-center text-slate-500 font-bold">{idx + 1}</td>
                             <td className="px-4 py-2 font-bold text-slate-900">{asset.name}</td>
+                            <td className="px-4 py-2">
+                              <select
+                                value={asset.categoryId || ''}
+                                onChange={(e) => updateAsset(idx, 'categoryId', e.target.value)}
+                                className="w-full px-2 py-1 border border-slate-300 rounded text-sm bg-white text-slate-800"
+                              >
+                                <option value="">-- الفئة الافتراضية --</option>
+                                {categories.map((c: any) => (
+                                  <option key={c._id} value={c._id}>{c.name}</option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="px-4 py-2">
+                              <select
+                                value={asset.unit || 'عدد'}
+                                onChange={(e) => updateAsset(idx, 'unit', e.target.value)}
+                                className="px-2 py-1 border border-slate-300 rounded text-sm bg-white text-slate-800 font-bold"
+                              >
+                                {UNIT_OPTIONS.map(u => (
+                                  <option key={u} value={u}>{u}</option>
+                                ))}
+                              </select>
+                            </td>
                             <td className="px-4 py-2">
                               <input
                                 type="number"

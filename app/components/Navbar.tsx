@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   ChevronRight,
   Layers,
-  QrCode
+  QrCode,
+  ClipboardList
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -41,6 +42,7 @@ export default function Navbar() {
   const navItems = [
     { href: '/dashboard', label: 'الرئيسية', icon: Home, roles: ['admin', 'site_manager', 'viewer'] },
     { href: '/assets', label: 'الأصول', icon: Package, roles: ['admin', 'site_manager', 'viewer'] },
+    { href: '/forms/return-form', label: 'ورقة العهدة', icon: ClipboardList, roles: ['admin', 'site_manager'] },
     { href: '/reports/matrix', label: 'حصر شامل لكل المشاريع (Matrix)', icon: Layers, roles: ['admin', 'site_manager'] },
     { href: '/projects', label: 'المشاريع', icon: FolderOpen, roles: ['admin', 'site_manager', 'viewer'] },
     { href: '/employees', label: 'الموظفين', icon: Users, roles: ['admin', 'site_manager', 'viewer'] },
