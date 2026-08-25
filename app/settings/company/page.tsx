@@ -4,10 +4,19 @@ import { useEffect, useState } from 'react';
 import { useProtectedRoute } from '@/app/hooks/useProtected';
 import api from '@/app/lib/api';
 
+interface CompanySettings {
+  facebook: string;
+  instagram: string;
+  whatsapp: string;
+  whatsappDisplay: string;
+  email: string;
+  logo: string;
+}
+
 export default function CompanySettingsPage() {
   const { user, isLoading } = useProtectedRoute();
   const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<any>({ facebook: '', instagram: '', whatsapp: '', whatsappDisplay: '', email: '', logo: '' });
+  const [data, setData] = useState<CompanySettings>({ facebook: '', instagram: '', whatsapp: '', whatsappDisplay: '', email: '', logo: '' });
   const [logoFile, setLogoFile] = useState<File | null>(null);
 
   useEffect(() => {
