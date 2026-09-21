@@ -19,7 +19,7 @@ export default function CreateUserPage() {
     fullName: '',
     email: '',
     password: '',
-    role: 'viewer',
+    role: 'storekeeper',
     siteId: '',
   });
 
@@ -117,11 +117,12 @@ export default function CreateUserPage() {
                   value={formData.role}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 text-gray-900"
+                  className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 text-gray-900 font-bold"
                 >
-                  <option value="viewer">أمين مخزن (إدخال بيانات)</option>
-                  <option value="site_manager">مدير موقع</option>
-                  <option value="admin">مسؤول (Admin)</option>
+                  <option value="storekeeper">أمين مخزن (إدارة وحركات المعاملات والعهد)</option>
+                  <option value="site_manager">مدير موقع / مشروع</option>
+                  <option value="viewer">مستعرض (عرض دفتري فقط)</option>
+                  <option value="admin">مسؤول نظام (Admin صلاحية كاملة)</option>
                 </select>
               </div>
 

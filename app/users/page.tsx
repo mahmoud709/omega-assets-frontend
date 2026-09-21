@@ -79,12 +79,13 @@ export default function UsersPage() {
                         <td className="py-4 text-gray-900 font-medium">{u.fullName}</td>
                         <td className="py-4 text-gray-600">{u.email}</td>
                         <td className="py-4">
-                          <span className={`px-2 py-1 text-xs rounded-full ${
-                            u.role === 'admin' ? 'bg-purple-100 text-purple-700' :
-                            u.role === 'site_manager' ? 'bg-blue-100 text-blue-700' :
+                          <span className={`px-2.5 py-1 text-xs rounded-full font-bold ${
+                            u.role === 'admin' ? 'bg-purple-100 text-purple-700 border border-purple-200' :
+                            u.role === 'site_manager' ? 'bg-blue-100 text-blue-700 border border-blue-200' :
+                            u.role === 'storekeeper' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
                             'bg-gray-100 text-gray-700'
                           }`}>
-                            {u.role === 'admin' ? 'مسؤول' : u.role === 'site_manager' ? 'مدير موقع' : 'مستخدم'}
+                            {u.role === 'admin' ? 'مسؤول (Admin)' : u.role === 'site_manager' ? 'مدير موقع' : u.role === 'storekeeper' ? 'أمين مخزن' : 'عرض فقط'}
                           </span>
                         </td>
                         <td className="py-4 text-gray-600 font-medium text-sm">
@@ -170,11 +171,12 @@ export default function UsersPage() {
                   <select
                     value={editForm.role}
                     onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold"
                   >
-                    <option value="viewer">أمين مخزن (إدخال بيانات)</option>
-                    <option value="site_manager">مدير موقع</option>
-                    <option value="admin">مسؤول (Admin)</option>
+                    <option value="storekeeper">أمين مخزن (إدارة وحركات المعاملات والعهد)</option>
+                    <option value="site_manager">مدير موقع / مشروع</option>
+                    <option value="viewer">مستعرض (عرض دفتري فقط)</option>
+                    <option value="admin">مسؤول نظام (Admin صلاحية كاملة)</option>
                   </select>
                 </div>
 

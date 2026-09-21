@@ -133,6 +133,20 @@ export const useBulkDeleteAssets = () => {
   });
 };
 
+export const useBulkUpdateCategoryAssets = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, categoryId }: { ids: string[]; categoryId: string }) => {
+      const response = await api.post('/assets/bulk-update-category', { ids, categoryId });
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
+  });
+};
+
 export const useReorderAssets = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -174,6 +188,17 @@ export const useProjects = (page = 1, limit = 20) => {
       const response = await api.get(`/projects?page=${page}&limit=${limit}`);
       return response.data;
     },
+  });
+};
+
+export const useAllProjects = () => {
+  return useQuery({
+    queryKey: ['projects-all'],
+    queryFn: async () => {
+      const response = await api.get('/projects/names');
+      return response.data;
+    },
+    staleTime: 30_000,
   });
 };
 
@@ -559,6 +584,78 @@ export const useDeleteEmployee = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       queryClient.invalidateQueries({ queryKey: ['all-employees'] });
+    },
+  });
+};
+
+export const useTransactions = (projectId?: string, type?: string, status?: string, page = 1, limit = 20) => {
+  return useQuery({
+    queryKey: ['transactions', projectId, type, status, page, limit],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (projectId) params.append('projectId', projectId);
+      if (type) params.append('type', type);
+      if (status) params.append('status', status);
+      params.append('page', String(page));
+      params.append('limit', String(limit));
+      const response = await api.get(`/transactions?${params}`);
+      return response.data;
+    },
+  });
+};
+
+export const useTransaction = (id: string) => {
+  return useQuery({
+    queryKey: ['transaction', id],
+    queryFn: async () => {
+      const response = await api.get(`/transactions/${id}`);
+      return response.data;
+    },
+    enabled: !!id,
+  });
+};
+
+export const useCreateSupplyOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: any) => {
+      const response = await api.post('/transactions/supply', data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['custody'] });
+    },
+  });
+};
+
+export const useCreateIssueOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: any) => {
+      const response = await api.post('/transactions/issue', data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['custody'] });
+    },
+  });
+};
+
+export const useCreateTransferOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: any) => {
+      const response = await api.post('/transactions/transfer', data);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['custody'] });
     },
   });
 };

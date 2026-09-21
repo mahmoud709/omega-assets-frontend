@@ -41,3 +41,30 @@ input:disabled, select:disabled, textarea:disabled {
 input::placeholder, textarea::placeholder {
   color: #6b7280 !important; /* text-gray-500 */
 }
+
+/* Print Utilities */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  
+  body.printing-section * {
+    visibility: hidden !important;
+  }
+  
+  body.printing-section .printable-section-active,
+  body.printing-section .printable-section-active * {
+    visibility: visible !important;
+  }
+  
+  body.printing-section .printable-section-active {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 10mm !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

@@ -1,13 +1,13 @@
 'use client';
 
 import { useProtectedRoute } from '@/app/hooks/useProtected';
-import { useAssets, useDeleteAsset, useBulkDeleteAssets, useDuplicateAssets, useCategories, useProjects, useTransferCustody, useBulkTransferCustody, useAllEmployees, useWithdrawAsset, useCustodyHistory, useReorderAssets } from '@/app/hooks/useApi';
+import { useAssets, useDeleteAsset, useBulkDeleteAssets, useBulkUpdateCategoryAssets, useDuplicateAssets, useCategories, useProjects, useTransferCustody, useBulkTransferCustody, useAllEmployees, useWithdrawAsset, useCustodyHistory, useReorderAssets } from '@/app/hooks/useApi';
 
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading, Error } from '@/app/components';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, Suspense } from 'react';
-import { Eye, Trash2, Plus, FileSpreadsheet, FileText, Printer, ArrowDownToLine, ArrowUpFromLine, Edit, UserPlus, X, Minus, MoreVertical, CopyCheck, Layers, AlertTriangle, History, Sparkles, ArrowUp, ArrowDown, GripVertical, Save, CheckCircle } from 'lucide-react';
+import { Eye, Trash2, Plus, FileSpreadsheet, FileText, Printer, ArrowDownToLine, ArrowUpFromLine, Edit, UserPlus, X, Minus, MoreVertical, CopyCheck, Layers, AlertTriangle, History, Sparkles, ArrowUp, ArrowDown, GripVertical, Save, CheckCircle, Tag, ChevronDown } from 'lucide-react';
 
 import * as XLSX from 'xlsx';
 import api from '@/app/lib/api';
@@ -60,9 +60,36 @@ function AssetsContent() {
   const bulkTransferCustody = useBulkTransferCustody();
   const { data: allEmployeesData } = useAllEmployees();
 
+  const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
+  const [targetBulkCategoryId, setTargetBulkCategoryId] = useState('');
+  const bulkUpdateCategoryMutation = useBulkUpdateCategoryAssets();
+
+  const handleBulkCategoryUpdate = async () => {
+    if (!targetBulkCategoryId) {
+      showToast('error', 'تنبيه', 'يرجى اختيار الفئة المراد التعديل إليها');
+      return;
+    }
+    try {
+      const res = await bulkUpdateCategoryMutation.mutateAsync({
+        ids: selectedIds,
+        categoryId: targetBulkCategoryId,
+      });
+      setShowBulkCategoryModal(false);
+      setSelectedIds([]);
+      setTargetBulkCategoryId('');
+      if (refetchAssets) await refetchAssets();
+      showToast('success', 'تم التحديث بنجاح ✅', res.message || `تم تغيير فئة ${selectedIds.length} عنصر بنجاح`);
+    } catch (err: any) {
+      console.error('Bulk category update error:', err);
+      showToast('error', 'فشل التحديث ❌', err?.response?.data?.message || 'حدث خطأ أثناء تغيير فئة العناصر');
+    }
+  };
+
 
   const [isExporting, setIsExporting] = useState(false);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [showOtherEmployeesSingle, setShowOtherEmployeesSingle] = useState(false);
+  const [showOtherEmployeesBulk, setShowOtherEmployeesBulk] = useState(false);
 
 
 
@@ -76,6 +103,9 @@ function AssetsContent() {
     { name: '', title: '' },
   ]);
 
+  const [openToolsMenu, setOpenToolsMenu] = useState(false);
+  const [openExportMenu, setOpenExportMenu] = useState(false);
+
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -83,6 +113,8 @@ function AssetsContent() {
       if (!target.closest('.actions-dropdown-container')) setOpenDropdownId(null);
       if (!target.closest('.projects-dropdown-container')) setOpenProjectFilter(false);
       if (!target.closest('.categories-dropdown-container')) setOpenCategoryFilter(false);
+      if (!target.closest('.tools-dropdown-container')) setOpenToolsMenu(false);
+      if (!target.closest('.export-dropdown-container')) setOpenExportMenu(false);
     };
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
@@ -775,132 +807,190 @@ function AssetsContent() {
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 print:mb-4">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-8 print:mb-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
           <div>
-            <h1 className="text-3xl print:text-2xl font-black text-slate-900 tracking-tight">سجل الأصول</h1>
-            <div className="text-slate-500 mt-2 print:mt-1 font-medium flex items-center gap-4 print:text-sm">
-              <span className="flex items-center gap-2">
-                إجمالي السجلات: 
-                <span className="text-blue-700 font-bold bg-blue-100/50 px-3 py-0.5 rounded-lg border border-blue-200 shadow-sm print:border-none print:bg-transparent print:p-0">
-                  {pagination.total || 0}
-                </span>
+            <h1 className="text-3xl print:text-2xl font-black text-slate-900 tracking-tight">سجل الأصول والمخزون</h1>
+            <div className="text-slate-500 mt-2 print:mt-1 font-medium flex items-center gap-3 print:text-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200">
+                📦 السجلات: <strong className="text-blue-700">{pagination.total || 0}</strong>
               </span>
-              <span className="flex items-center gap-2">
-                إجمالي الرصيد (الكميات): 
-                <span className="text-green-700 font-bold bg-green-100/50 px-3 py-0.5 rounded-lg border border-green-200 shadow-sm print:border-none print:bg-transparent print:p-0">
-                  {pagination.totalQuantity || 0}
-                </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200">
+                📊 الرصيد الكلي: <strong className="text-emerald-700">{pagination.totalQuantity || 0} قطعة</strong>
               </span>
             </div>
           </div>
-            <div className="flex flex-wrap gap-3 print:hidden">
+
+          <div className="flex flex-wrap items-center gap-3 print:hidden">
             {selectedIds.length > 0 && (
-              <>
+              <div className="flex items-center gap-2 bg-amber-50 p-1.5 rounded-xl border border-amber-200">
+                <span className="text-xs font-bold text-amber-800 px-1">تحديد ({selectedIds.length}):</span>
                 <Button
                   variant="secondary"
-                  className="flex items-center gap-2 border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-bold shadow-sm transition-all cursor-pointer"
+                  size="sm"
+                  className="flex items-center gap-1.5 border-amber-300 text-amber-900 bg-white hover:bg-amber-100 text-xs font-bold cursor-pointer"
                   onClick={() => setShowBulkTransferModal(true)}
                 >
-                  <ArrowUpFromLine className="w-4 h-4 text-amber-600" />
-                  نقل المحدد ({selectedIds.length} عنصر)
-                </Button>
-
-                <Button
-                  variant="danger"
-                  className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold shadow-md shadow-red-500/20 transition-all cursor-pointer"
-                  onClick={() => setShowBulkDeleteModal(true)}
-                >
-                  <Trash2 className="w-4 h-4" />
-                  حذف المحدد ({selectedIds.length} عنصر)
+                  <ArrowUpFromLine className="w-3.5 h-3.5 text-amber-600" />
+                  نقل
                 </Button>
                 <Button
                   variant="secondary"
-                  className="flex items-center gap-2 border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold shadow-sm"
+                  size="sm"
+                  className="flex items-center gap-1.5 border-indigo-300 text-indigo-900 bg-white hover:bg-indigo-100 text-xs font-bold cursor-pointer"
+                  onClick={() => setShowBulkCategoryModal(true)}
+                >
+                  <Tag className="w-3.5 h-3.5 text-indigo-600" />
+                  فئة
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  className="flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                  onClick={() => setShowBulkDeleteModal(true)}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  حذف
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="flex items-center gap-1.5 border-blue-200 text-blue-700 bg-white hover:bg-blue-50 text-xs font-bold"
                   onClick={() => {
                     sessionStorage.setItem('printAssetIds', JSON.stringify(selectedIds));
                     router.push('/assets/print');
                   }}
                 >
-                  <Printer className="w-4 h-4" />
-                  طباعة {selectedIds.length} ملصق
+                  <Printer className="w-3.5 h-3.5" />
+                  طباعة
                 </Button>
-              </>
+              </div>
             )}
 
-
-              {user?.role === 'admin' && (
-                <Link href="/reports/matrix">
-                  <Button 
-                    variant="primary"
-                    className="flex items-center gap-2 bg-gradient-to-r from-blue-800 via-indigo-900 to-slate-900 hover:opacity-95 text-white font-black shadow-md shadow-blue-900/30 border border-blue-400/30 transition-all transform hover:-translate-y-0.5 cursor-pointer"
-                  >
-                    <Layers className="w-4 h-4 text-emerald-400" />
-                    حصر شامل لكل المشاريع (Matrix)
-                  </Button>
-                </Link>
-              )}
-              <Button 
-                variant="secondary" 
-                onClick={() => window.print()} 
-                className="flex items-center gap-2 border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-sm transition-all"
+            {/* Operations & Reports Tools Menu */}
+            <div className="relative tools-dropdown-container">
+              <button
+                type="button"
+                onClick={() => setOpenToolsMenu(!openToolsMenu)}
+                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-xl border border-slate-300 flex items-center gap-2 transition-all shadow-sm cursor-pointer"
               >
-                <Printer className="w-4 h-4" />
-                طباعة السجل
-              </Button>
-              {user?.role === 'admin' && (
-                <>
-                  <Button 
-                    variant="secondary" 
-                    onClick={previewExcel}
-                    disabled={isGeneratingPreview}
-                    className="flex items-center gap-2 border border-purple-300 bg-white text-purple-700 hover:bg-purple-50 shadow-sm transition-all disabled:opacity-50"
+                <Sparkles className="w-4 h-4 text-indigo-600" />
+                <span>أدوات التقارير والعمليات</span>
+                <ChevronDown className="w-4 h-4 text-slate-500 ml-1" />
+              </button>
+
+              {openToolsMenu && (
+                <div className="absolute left-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 py-2 text-right overflow-hidden" dir="rtl">
+                  <Link 
+                    href="/transactions" 
+                    onClick={() => setOpenToolsMenu(false)}
+                    className="flex items-center gap-3 px-4 py-3 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-900 text-sm font-bold border-b border-slate-100 transition-colors"
                   >
-                    <Eye className="w-4 h-4" />
-                    {isGeneratingPreview ? 'جاري المعاينة...' : 'معاينة'}
-                  </Button>
-                  <Button 
-                    variant="secondary" 
-                    onClick={exportToExcel}
-                    disabled={isExporting}
-                    className="flex items-center gap-2 border border-green-300 bg-white text-green-700 hover:bg-green-50 shadow-sm transition-all disabled:opacity-50"
+                    <FileText className="w-4 h-4 text-emerald-600" />
+                    <span>📦 سجل أوامر التوريد والصرف والنقل</span>
+                  </Link>
+
+                  {user?.role === 'admin' && (
+                    <Link 
+                      href="/reports/matrix" 
+                      onClick={() => setOpenToolsMenu(false)}
+                      className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-slate-800 text-sm font-bold border-b border-slate-100 transition-colors"
+                    >
+                      <Layers className="w-4 h-4 text-indigo-600" />
+                      <span>حصر شامل لكل المشاريع (Matrix)</span>
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => { setShowLogsModal(true); setOpenToolsMenu(false); }}
+                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-slate-800 text-sm font-bold border-b border-slate-100 transition-colors text-right"
                   >
-                    <ArrowDownToLine className="w-4 h-4" />
-                    {isExporting ? 'جاري التصدير...' : 'تصدير إلى Excel'}
-                  </Button>
-                </>
+                    <History className="w-4 h-4 text-blue-600" />
+                    <span>سجل التنقلات والعمليات</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => { setShowDuplicatesModal(true); setOpenToolsMenu(false); }}
+                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-slate-800 text-sm font-bold border-b border-slate-100 transition-colors text-right"
+                  >
+                    <CopyCheck className="w-4 h-4 text-amber-600" />
+                    <span>فحص الأصول المكررة</span>
+                  </button>
+
+                  <Link
+                    href="/assets/import"
+                    onClick={() => setOpenToolsMenu(false)}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-slate-800 text-sm font-bold transition-colors"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                    <span>استيراد أصول (Excel / PDF)</span>
+                  </Link>
+                </div>
               )}
-            <Button
-              variant="secondary"
-              onClick={() => setShowLogsModal(true)}
-              className="flex items-center gap-2 border border-blue-300 bg-blue-50/80 text-blue-800 hover:bg-blue-100 shadow-sm transition-all font-bold"
-            >
-              <History className="w-4 h-4 text-blue-600" />
-              سجل جميع التنقلات والعمليات
-            </Button>
-
-            <Button
-              variant="secondary"
-              onClick={() => setShowDuplicatesModal(true)}
-              className="flex items-center gap-2 border border-amber-300 bg-amber-50/80 text-amber-800 hover:bg-amber-100 shadow-sm transition-all font-bold"
-            >
-              <Layers className="w-4 h-4 text-amber-600" />
-              فحص الأصول المكررة
-            </Button>
-
-              <Link href="/assets/import">
-                <Button variant="secondary" className="flex items-center gap-2 border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 hover:border-blue-300 shadow-sm transition-all">
-                  <FileSpreadsheet className="w-4 h-4" />
-                  استيراد من ملف Excel
-                </Button>
-              </Link>
-
-              <Link href="/assets/new">
-                <Button variant="success" className="flex items-center gap-2 shadow-sm shadow-green-500/20 hover:shadow-green-500/40 transition-all">
-                  <Plus className="w-5 h-5" />
-                  إضافة أصل جديد
-                </Button>
-              </Link>
             </div>
+
+            {/* Export & Print Dropdown Menu */}
+            <div className="relative export-dropdown-container">
+              <button
+                type="button"
+                onClick={() => setOpenExportMenu(!openExportMenu)}
+                className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm rounded-xl border border-slate-300 flex items-center gap-2 transition-all shadow-sm cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-slate-600" />
+                <span>تصدير وطباعة</span>
+                <ChevronDown className="w-4 h-4 text-slate-500 ml-1" />
+              </button>
+
+              {openExportMenu && (
+                <div className="absolute left-0 mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 py-2 text-right overflow-hidden" dir="rtl">
+                  <button
+                    type="button"
+                    onClick={() => { window.print(); setOpenExportMenu(false); }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-slate-800 text-sm font-bold border-b border-slate-100 text-right"
+                  >
+                    <Printer className="w-4 h-4 text-slate-600" />
+                    <span>طباعة السجل (A4)</span>
+                  </button>
+
+                  {user?.role === 'admin' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => { previewExcel(); setOpenExportMenu(false); }}
+                        disabled={isGeneratingPreview}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-purple-50 text-purple-800 text-sm font-bold border-b border-slate-100 text-right disabled:opacity-50"
+                      >
+                        <Eye className="w-4 h-4 text-purple-600" />
+                        <span>معاينة قبل التصدير</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => { exportToExcel(); setOpenExportMenu(false); }}
+                        disabled={isExporting}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-emerald-50 text-emerald-800 text-sm font-bold text-right disabled:opacity-50"
+                      >
+                        <ArrowDownToLine className="w-4 h-4 text-emerald-600" />
+                        <span>تصدير كملف Excel</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Primary Action Button */}
+            <Link href="/assets/new">
+              <Button 
+                variant="success" 
+                className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white font-bold text-sm rounded-xl flex items-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+              >
+                <Plus className="w-5 h-5" />
+                <span>إضافة أصل جديد</span>
+              </Button>
+            </Link>
+          </div>
         </div>
 
         <Card className="print:shadow-none print:border-none print:bg-transparent">
@@ -1079,8 +1169,8 @@ function AssetsContent() {
                           }}
                         />
                       </TableCell>
-                      <TableCell header className="print:hidden">معرف النظام</TableCell>
                       <TableCell header>الاسم</TableCell>
+                      <TableCell header>الفئة</TableCell>
                       <TableCell header>الرصيد</TableCell>
                       <TableCell header>الحالة</TableCell>
                       <TableCell header>العهدة الحالية</TableCell>
@@ -1102,8 +1192,14 @@ function AssetsContent() {
                             }}
                           />
                         </TableCell>
-                        <TableCell className="font-mono font-bold text-slate-900 print:hidden">{asset.systemId}</TableCell>
-                        <TableCell className="font-semibold text-slate-800">{asset.name}</TableCell>
+                        <TableCell className="font-semibold text-slate-800">
+                          <div>{asset.name}</div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70 whitespace-nowrap">
+                            🏷️ {typeof asset.categoryId === 'object' ? asset.categoryId?.name : asset.categoryName || asset.category || 'عام'}
+                          </span>
+                        </TableCell>
                         <TableCell>
                           <span className="font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">
                             {asset.quantity || 1}
@@ -1147,6 +1243,15 @@ function AssetsContent() {
                               <div 
                                 className="absolute left-6 top-10 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 flex flex-col py-1 overflow-hidden"
                               >
+                                <Link
+                                  href={`/transactions/new?assetId=${asset._id}&type=supply`}
+                                  className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-50 transition-colors w-full text-right border-b border-slate-100"
+                                  onClick={() => setOpenDropdownId(null)}
+                                >
+                                  <FileText className="w-4 h-4 text-emerald-600" />
+                                  إنشاء أمر توريد / حركة جديد 📦
+                                </Link>
+
                                 <button
                                   className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-green-700 transition-colors w-full text-right"
                                   onClick={() => {
@@ -1364,16 +1469,18 @@ function AssetsContent() {
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="── موظفو المشاريع الأخرى ──">
-                          {(allEmployeesData?.data || []).filter((emp: any) => 
-                            (emp.projectId?._id || emp.projectId) !== toProjectId &&
-                            (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
-                          ).map((emp: any) => (
-                            <option key={emp._id} value={emp.name}>
-                              👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
-                            </option>
-                          ))}
-                        </optgroup>
+                        {showOtherEmployeesSingle && (
+                          <optgroup label="── موظفو المشاريع الأخرى ──">
+                            {(allEmployeesData?.data || []).filter((emp: any) => 
+                              (emp.projectId?._id || emp.projectId) !== toProjectId &&
+                              (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
+                            ).map((emp: any) => (
+                              <option key={emp._id} value={emp.name}>
+                                👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
                       </>
                     ) : (
                       (allEmployeesData?.data || []).map((emp: any) => (
@@ -1383,6 +1490,18 @@ function AssetsContent() {
                       ))
                     )}
                   </select>
+
+                  {toProjectId && (
+                    <label className="flex items-center gap-2 mt-2 text-xs font-bold text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showOtherEmployeesSingle}
+                        onChange={(e) => setShowOtherEmployeesSingle(e.target.checked)}
+                        className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span>عرض موظفي المشاريع الأخرى أيضاً</span>
+                    </label>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -2084,16 +2203,18 @@ function AssetsContent() {
                               </option>
                             ))}
                           </optgroup>
-                          <optgroup label="── موظفو المشاريع الأخرى ──">
-                            {(allEmployeesData?.data || []).filter((emp: any) => 
-                              (emp.projectId?._id || emp.projectId) !== bulkTargetProjectId &&
-                              (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === bulkTargetProjectId))
-                            ).map((emp: any) => (
-                              <option key={emp._id} value={emp.name}>
-                                👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
-                              </option>
-                            ))}
-                          </optgroup>
+                          {showOtherEmployeesBulk && (
+                            <optgroup label="── موظفو المشاريع الأخرى ──">
+                              {(allEmployeesData?.data || []).filter((emp: any) => 
+                                (emp.projectId?._id || emp.projectId) !== bulkTargetProjectId &&
+                                (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === bulkTargetProjectId))
+                              ).map((emp: any) => (
+                                <option key={emp._id} value={emp.name}>
+                                  👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                         </>
                       ) : (
                         (allEmployeesData?.data || []).map((emp: any) => (
@@ -2103,6 +2224,18 @@ function AssetsContent() {
                         ))
                       )}
                     </select>
+
+                    {bulkTargetProjectId && (
+                      <label className="flex items-center gap-2 mt-2 text-xs font-bold text-slate-600 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={showOtherEmployeesBulk}
+                          onChange={(e) => setShowOtherEmployeesBulk(e.target.checked)}
+                          className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                        />
+                        <span>عرض موظفي المشاريع الأخرى أيضاً</span>
+                      </label>
+                    )}
                     <input
                       type="text"
                       placeholder="أو اكتب اسم مسؤول/جهة أخرى يدويًا..."
@@ -2435,6 +2568,67 @@ function AssetsContent() {
                     إغلاق
                   </Button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ===== Bulk Category Change Modal ===== */}
+        {showBulkCategoryModal && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-indigo-100 text-right dir-rtl animate-in fade-in zoom-in duration-200">
+              <div className="flex justify-between items-center pb-4 border-b border-slate-100 mb-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                    <Tag className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-black text-slate-900">تعديل الفئة لمجموعة أصول</h3>
+                    <p className="text-xs text-slate-500 font-bold mt-0.5">تغيير فئة {selectedIds.length} عنصر دفعة واحدة</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowBulkCategoryModal(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4 mb-6">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-2">اختر الفئة الجديدة *</label>
+                  <select
+                    value={targetBulkCategoryId}
+                    onChange={(e) => setTargetBulkCategoryId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-slate-800 font-bold text-sm focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none transition-all"
+                  >
+                    <option value="">-- اختر الفئة المراد النقل إليها --</option>
+                    {categories.map((cat: any) => (
+                      <option key={cat._id} value={cat._id}>
+                        {cat.name} {cat.projectId?.name ? `(${cat.projectId.name})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex gap-3 justify-end pt-3 border-t border-slate-100">
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowBulkCategoryModal(false)}
+                  className="px-5 font-bold text-slate-600 hover:bg-slate-100"
+                >
+                  إلغاء
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={handleBulkCategoryUpdate}
+                  disabled={bulkUpdateCategoryMutation.isPending || !targetBulkCategoryId}
+                  className="px-6 font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 disabled:opacity-50"
+                >
+                  {bulkUpdateCategoryMutation.isPending ? 'جاري التعديل...' : `تأكيد تغيير فئة ${selectedIds.length} عنصر`}
+                </Button>
               </div>
             </div>
           </div>

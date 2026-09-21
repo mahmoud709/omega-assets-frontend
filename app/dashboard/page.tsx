@@ -4,7 +4,7 @@ import { useProtectedRoute } from '@/app/hooks/useProtected';
 import { useProjects, useAssets, useDueMaintenance, useDashboardStats, useMaintenanceStats } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Loading, Error } from '@/app/components';
 import Link from 'next/link';
-import { Package, FolderOpen, AlertCircle, CheckCircle } from 'lucide-react';
+import { Package, FolderOpen, AlertCircle, CheckCircle, Printer, ArrowLeftRight } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 export default function DashboardPage() {
@@ -16,6 +16,16 @@ export default function DashboardPage() {
 
   const { data: maintenanceStatsData, isLoading: mStatsLoading } = useMaintenanceStats();
 
+  const printSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (!el) return;
+    document.body.classList.add('printing-section');
+    el.classList.add('printable-section-active');
+    window.print();
+    document.body.classList.remove('printing-section');
+    el.classList.remove('printable-section-active');
+  };
+
   if (authLoading || projectsLoading || assetsLoading || maintenanceLoading || statsLoading || mStatsLoading) {
     return <Loading />;
   }
@@ -24,28 +34,35 @@ export default function DashboardPage() {
   const assets = assetsData?.data || [];
   const dueMaintenance = maintenanceData?.data || [];
   
-  const stats = statsData?.data || { excellent: 0, good: 0, needs_repair: 0, scrapped: 0 };
+  const stats = statsData?.data || {};
   const maintenanceStats = maintenanceStatsData?.data || { monthlyCost: 0, mostBroken: [] };
   
-  const pieData = [
-    { name: 'ممتاز', value: stats.excellent, color: '#10b981' },
-    { name: 'جيد', value: stats.good, color: '#3b82f6' },
-    { name: 'يحتاج صيانة', value: stats.needs_repair, color: '#f59e0b' },
-    { name: 'تالف / خردة', value: stats.scrapped, color: '#ef4444' },
-  ].filter(d => d.value > 0);
+  // Map backend status format to user-friendly Arabic labels
+  const statusLabels: Record<string, string> = {
+    'available': 'متاح بالمخزن',
+    'assigned': 'معار / بحوزة شخص',
+    'transferred': 'تم النقل بين المشاريع',
+    'needs_maintenance': 'بحاجة إلى صيانة',
+    'scrapped': 'تكهين / تالف',
+  };
 
-  const renderPieLabel = (props: any) => {
-    const { cx, cy, midAngle, innerRadius, outerRadius, percent } = props;
-    if (!percent || percent < 0.05) return null;
-    const RADIAN = Math.PI / 180;
-    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-    const x = cx + radius * Math.cos(-midAngle * RADIAN);
-    const y = cy + radius * Math.sin(-midAngle * RADIAN);
-    return (
-      <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" style={{ fontWeight: 700, fontSize: 13 }}>
-        {`${(percent * 100).toFixed(0)}%`}
-      </text>
-    );
+  const statusColors: Record<string, string> = {
+    'available': '#10B981', // emerald-500
+    'assigned': '#3B82F6', // blue-500
+    'transferred': '#F59E0B', // amber-500
+    'needs_maintenance': '#EF4444', // red-500
+    'scrapped': '#6B7280', // gray-500
+  };
+
+  interface PieEntry { name: string; value: number; color: string; }
+  const pieData: PieEntry[] = (stats.byStatus || []).map((item: any) => ({
+    name: statusLabels[item._id] || item._id,
+    value: item.count,
+    color: statusColors[item._id] || '#8B5CF6',
+  }));
+
+  const renderPieLabel = ({ name, percent }: any) => {
+    return `${name} (${(percent * 100).toFixed(0)}%)`;
   };
 
   return (
@@ -54,39 +71,53 @@ export default function DashboardPage() {
         <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-4xl font-bold text-slate-900">مرحباً، {user?.fullName}!</h1>
-            <p className="text-slate-600 mt-2 font-medium">إدارة الأصول والمشاريع وتتبع العهد</p>
+            <p className="text-slate-600 mt-2 font-medium">إدارة الأصول والمشاريع وتتبع العهد وحركات المخازن</p>
           </div>
 
           {/* Action Buttons */}
-          {(user?.role === 'admin' || user?.role === 'site_manager') && (
-            <div className="flex flex-wrap gap-3">
-              <Link href="/assets/new">
-                <Button variant="success" className="px-6 shadow-md shadow-green-500/20 font-bold flex items-center gap-2">
-                  <Package className="w-5 h-5" />
-                  إضافة أصل جديد
-                </Button>
-              </Link>
-              {user?.role === 'admin' && (
-                <>
-                  <Link href="/projects/new">
-                    <Button variant="success" className="px-6 shadow-md shadow-green-500/20 font-bold flex items-center gap-2">
-                      <FolderOpen className="w-5 h-5" />
-                      إنشاء مشروع
-                    </Button>
-                  </Link>
-                  <Link href="/users">
-                    <Button variant="primary" className="px-6 shadow-md shadow-blue-500/20 font-bold flex items-center gap-2">
-                      إدارة المستخدمين
-                    </Button>
-                  </Link>
-                </>
-              )}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-3">
+            <Link href="/transactions">
+              <Button
+                variant="primary"
+                className="px-5 py-2 font-bold flex items-center gap-2 bg-gradient-to-r from-blue-700 to-indigo-800 text-white shadow-md shadow-blue-600/20 cursor-pointer"
+              >
+                <ArrowLeftRight className="w-4 h-4" />
+                أوامر وحركات المخزن
+              </Button>
+            </Link>
+            <Button
+              variant="secondary"
+              onClick={() => window.print()}
+              className="px-4 py-2 border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-bold flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <Printer className="w-4 h-4 text-slate-600" />
+              طباعة لوحة التحكم بالكامل
+            </Button>
+            {(user?.role === 'admin' || user?.role === 'site_manager' || user?.role === 'storekeeper') && (
+              <>
+                <Link href="/assets/new">
+                  <Button variant="success" className="px-5 shadow-md shadow-green-500/20 font-bold flex items-center gap-2 cursor-pointer">
+                    <Package className="w-5 h-5" />
+                    إضافة أصل جديد
+                  </Button>
+                </Link>
+                {user?.role === 'admin' && (
+                  <>
+                    <Link href="/projects/new">
+                      <Button variant="success" className="px-5 shadow-md shadow-green-500/20 font-bold flex items-center gap-2 cursor-pointer">
+                        <FolderOpen className="w-5 h-5" />
+                        إنشاء مشروع
+                      </Button>
+                    </Link>
+                  </>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
         {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div id="stats-overview-section" className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 relative group">
           <Card>
             <div className="flex items-center justify-between">
               <div>
@@ -120,10 +151,18 @@ export default function DashboardPage() {
 
         {/* Chart Section */}
         {pieData.length > 0 && (
-          <div className="mb-8">
+          <div id="assets-chart-section" className="mb-8">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex justify-between items-center">
                 <CardTitle>حالة الأصول</CardTitle>
+                <button
+                  onClick={() => printSection('assets-chart-section')}
+                  className="no-print text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                  title="طباعة هذا القسم فقط"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  طباعة القسم
+                </button>
               </CardHeader>
               <CardBody className="h-80 w-full flex items-center justify-center">
                 <ResponsiveContainer width="100%" height="100%">
@@ -170,7 +209,7 @@ export default function DashboardPage() {
         )}
 
         {/* Maintenance Analytics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div id="maintenance-analytics-section" className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card className="bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30">
             <CardBody className="p-6 flex flex-col justify-center items-center text-center h-full">
               <AlertCircle className="w-12 h-12 mb-4 opacity-80" />
@@ -180,11 +219,19 @@ export default function DashboardPage() {
           </Card>
 
           <Card className="md:col-span-2">
-            <CardHeader>
+            <CardHeader className="flex justify-between items-center">
               <CardTitle className="text-red-600 flex items-center gap-2">
                 <AlertCircle className="w-5 h-5" />
                 أكثر الأصول تعطلاً وتكلفةً
               </CardTitle>
+              <button
+                onClick={() => printSection('maintenance-analytics-section')}
+                className="no-print text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                title="طباعة هذا القسم فقط"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                طباعة القسم
+              </button>
             </CardHeader>
             <CardBody>
               {maintenanceStats.mostBroken?.length > 0 ? (

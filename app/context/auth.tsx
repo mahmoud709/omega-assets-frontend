@@ -7,7 +7,7 @@ export interface User {
   id: string;
   email: string;
   fullName: string;
-  role: 'admin' | 'site_manager' | 'viewer';
+  role: 'admin' | 'site_manager' | 'storekeeper' | 'viewer';
   siteId?: string;
 }
 

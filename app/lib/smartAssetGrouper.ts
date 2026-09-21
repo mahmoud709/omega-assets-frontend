@@ -176,7 +176,7 @@ const CATEGORY_RULES: KeywordRule[] = [
   {
     categoryId: 'HEAVY_EQUIPMENT',
     subGroup: 'المعدات والآلات والعدد',
-    keywords: ['مولد', 'خلاطة', 'مضخة', 'طلمبة', 'كمبروسر', 'كمبروسور', 'هزاز', 'دكاك', 'كور', 'صاروخ', 'هيلتي', 'ونش', 'شغاط', 'منشار', 'ماكينة لحام', 'شاكوش', 'مرزبة', 'مقص حديد', 'قصاصة', 'عتلة'],
+    keywords: ['مولد', 'خلاطة', 'مضخة', 'طلمبة', 'كمبروسر', 'كمبروسور', 'هزاز', 'دكاك', 'كور', 'صاروخ', 'هيلتي', 'شغاط', 'منشار', 'ماكينة لحام', 'شاكوش', 'مرزبة', 'مقص حديد', 'قصاصة', 'عتلة'],
   },
 
   // 9. Furniture
@@ -196,8 +196,8 @@ const CATEGORY_RULES: KeywordRule[] = [
   // 11. Vehicles
   {
     categoryId: 'VEHICLES',
-    subGroup: 'السيارات والمركبات',
-    keywords: ['سيارة', 'عربية', 'اتوبيس', 'ميكروباص', 'لودر', 'حفار', 'جرار', 'مكبس', 'مقطورة', 'شاحنة', 'ونش حركة', 'بيك اب', 'دبابة'],
+    subGroup: 'السيارات والمركبات والمعدات الثقيلة',
+    keywords: ['سيارة', 'سياره', 'عربية', 'عربيه', 'اتوبيس', 'ميكروباص', 'لودر', 'حفار', 'جرار', 'مكبس', 'مقطورة', 'مقطوره', 'شاحنة', 'شاحنه', 'ونش برجي', 'ونش حركة', 'ونش', 'بيك اب', 'دبابة', 'رافعة'],
   },
 
   // 12. Safety
@@ -245,15 +245,15 @@ export function classifyAsset(asset: any): { category: SmartCategory; subGroup: 
     return { category: SMART_CATEGORIES.HVAC, subGroup: 'أجهزة التكييف والتبريد والتهوية', matchScore: 200 };
   }
 
-  if (/سيارة|عربية|اتوبيس|ميكروباص|لودر|حفار|جرار|مقطورة|شاحنة|بيك\s*اب/.test(assetName)) {
-    return { category: SMART_CATEGORIES.VEHICLES, subGroup: 'السيارات والمركبات', matchScore: 200 };
+  if (/سيار[هة]|عربي[هة]|اتوبيس|ميكروباص|لودر|حفار|جرار|مقطور[هة]|شاحن[هة]|بيك\s*اب|ونش\s*برجي|ونش\s*حرك[هة]|\bونش\b/.test(assetName)) {
+    return { category: SMART_CATEGORIES.VEHICLES, subGroup: 'السيارات والمركبات والمعدات الثقيلة', matchScore: 200 };
   }
 
   if (/سقالة|سقالات|شدة|كلبس|ماسورة\s*سقالة|جاك/.test(assetName)) {
     return { category: SMART_CATEGORIES.SCAFFOLDING, subGroup: 'السقالات والشدات', matchScore: 200 };
   }
 
-  if (/مولد|خلاطة|مضخة|طلمبة|كمبروسر|هزاز|دكاك|صاروخ|هيلتي|ونش/.test(assetName)) {
+  if (/مولد|خلاطة|مضخة|طلمبة|كمبروسر|هزاز|دكاك|صاروخ|هيلتي/.test(assetName)) {
     return { category: SMART_CATEGORIES.HEAVY_EQUIPMENT, subGroup: 'المعدات والآلات والعدد', matchScore: 200 };
   }
 

@@ -49,6 +49,7 @@ export default function AssetDetailPage() {
   const [showTransfer, setShowTransfer] = useState(false);
   const [toUserName, setToUserName] = useState('');
   const [transferNotes, setTransferNotes] = useState('');
+  const [showOtherEmployees, setShowOtherEmployees] = useState(false);
 
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportDescription, setReportDescription] = useState('');
@@ -400,16 +401,18 @@ export default function AssetDetailPage() {
                                     </option>
                                   ))}
                                 </optgroup>
-                                <optgroup label="── موظفو المشاريع الأخرى ──">
-                                  {employees.filter((emp: any) => 
-                                    (emp.projectId?._id || emp.projectId) !== toProjectId &&
-                                    (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
-                                  ).map((emp: any) => (
-                                    <option key={emp._id} value={emp.name}>
-                                      👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
-                                    </option>
-                                  ))}
-                                </optgroup>
+                                {showOtherEmployees && (
+                                  <optgroup label="── موظفو المشاريع الأخرى ──">
+                                    {employees.filter((emp: any) => 
+                                      (emp.projectId?._id || emp.projectId) !== toProjectId &&
+                                      (!emp.projectIds || !emp.projectIds.some((p: any) => (p._id || p) === toProjectId))
+                                    ).map((emp: any) => (
+                                      <option key={emp._id} value={emp.name}>
+                                        👤 {emp.name} ({emp.projectId?.name || 'مشروع آخر'})
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                )}
                               </>
                             ) : (
                               employees.map((emp: any) => (
@@ -419,6 +422,18 @@ export default function AssetDetailPage() {
                               ))
                             )}
                           </select>
+
+                          {toProjectId && (
+                            <label className="flex items-center gap-2 mt-2 text-xs font-bold text-slate-600 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={showOtherEmployees}
+                                onChange={(e) => setShowOtherEmployees(e.target.checked)}
+                                className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                              />
+                              <span>عرض موظفي المشاريع الأخرى أيضاً</span>
+                            </label>
+                          )}
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">

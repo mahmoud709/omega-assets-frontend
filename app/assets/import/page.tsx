@@ -124,6 +124,203 @@ export default function ImportDocxPage() {
     }
   };
 
+  const loadPdfJs = async () => {
+    if (typeof window !== 'undefined' && (window as any).pdfjsLib) {
+      return (window as any).pdfjsLib;
+    }
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.onload = () => {
+        const pdfjs = (window as any)['pdfjs-dist/build/pdf'] || (window as any).pdfjsLib;
+        if (pdfjs) {
+          pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(pdfjs);
+        } else {
+          reject(new Error('فشل تحميل مكتبة قراءة PDF'));
+        }
+      };
+      script.onerror = () => reject(new Error('تعذر اتصال الإنترنت لتحميل مكتبة PDF'));
+      document.head.appendChild(script);
+    });
+  };
+
+  const handlePdfImport = async (file: File) => {
+    try {
+      const pdfjs: any = await loadPdfJs();
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjs.getDocument({ data: arrayBuffer });
+      const pdfDoc = await loadingTask.promise;
+
+      const extractedItems: any[] = [];
+      let globalIndex = 1;
+
+      for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+        const page = await pdfDoc.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const items = textContent.items || [];
+
+        if (items.length === 0) continue;
+
+        // Group text items into horizontal lines (by Y position, tolerance 4px)
+        const linesMap = new Map<number, any[]>();
+        items.forEach((item: any) => {
+          const text = String(item.str || '').trim();
+          if (!text) return;
+          const x = item.transform ? item.transform[4] : 0;
+          const y = item.transform ? item.transform[5] : 0;
+
+          let foundY: number | null = null;
+          for (const bucketY of linesMap.keys()) {
+            if (Math.abs(bucketY - y) <= 4) {
+              foundY = bucketY;
+              break;
+            }
+          }
+          if (foundY !== null) {
+            linesMap.get(foundY)!.push({ str: text, x, y });
+          } else {
+            linesMap.set(y, [{ str: text, x, y }]);
+          }
+        });
+
+        // Sort lines top-to-bottom (Y descending in PDF coordinate space)
+        const sortedYKeys = Array.from(linesMap.keys()).sort((a, b) => b - a);
+
+        for (const yKey of sortedYKeys) {
+          const lineItems = linesMap.get(yKey)!;
+          // Sort items left-to-right by X coordinate
+          lineItems.sort((a, b) => a.x - b.x);
+
+          const rowTokens = lineItems.map(it => it.str);
+          const fullLineText = rowTokens.join(' ').trim();
+
+          if (!fullLineText) continue;
+
+          // Skip headers, footers, page titles
+          if (
+            fullLineText.includes('صفحة') ||
+            fullLineText.includes('Page ') ||
+            fullLineText.includes('شركة أوميجا') ||
+            fullLineText.startsWith('تقرير') ||
+            fullLineText.startsWith('سجل الأصول') ||
+            fullLineText === 'البيان' ||
+            fullLineText === 'الصنف'
+          ) {
+            continue;
+          }
+
+          // Skip table column headers row
+          const isHeaderRow = ['البيان', 'الصنف', 'اسم الأصل', 'العدد', 'الكمية', 'الرصيد', 'الوحدة', 'الملاحظات', 'العهدة'].some(
+            kw => fullLineText.includes(kw) && rowTokens.length >= 3
+          );
+          if (isHeaderRow) continue;
+
+          let itemName = '';
+          let quantity = 1;
+          let unit = 'عدد';
+          let notes = '';
+          let indexStr = String(globalIndex);
+          let custodianName = '';
+          let vendor = '';
+          let sysIdVal = '';
+          let serialVal = '';
+
+          // 1. Check if tokens contain unit
+          const foundUnitToken = rowTokens.find(t => UNIT_OPTIONS.includes(t));
+          if (foundUnitToken) {
+            unit = foundUnitToken;
+          }
+
+          // 2. Identify numeric tokens vs text tokens
+          const nonUnitTokens = rowTokens.filter(t => t !== foundUnitToken && !['م', 'مسلسل'].includes(t));
+          
+          const textTokens: string[] = [];
+          const numTokens: string[] = [];
+
+          nonUnitTokens.forEach(t => {
+            const converted = convertArabicNumerals(t);
+            if (/^\d+(\.\d+)?$/.test(converted)) {
+              numTokens.push(t);
+            } else {
+              textTokens.push(t);
+            }
+          });
+
+          if (textTokens.length > 0) {
+            const custodianToken = textTokens.find(t => t.startsWith('عهدة:') || t.startsWith('المسؤول:'));
+            if (custodianToken) {
+              custodianName = custodianToken.replace(/^(عهدة:|المسؤول:)/, '').trim();
+            }
+
+            const vendorToken = textTokens.find(t => t.startsWith('وارد من:'));
+            if (vendorToken) {
+              vendor = vendorToken.replace(/^وارد من:/, '').trim();
+            }
+
+            const itemTextTokens = textTokens.filter(t => t !== custodianToken && t !== vendorToken);
+
+            if (itemTextTokens.length > 0) {
+              itemTextTokens.sort((a, b) => b.length - a.length);
+              itemName = itemTextTokens[0];
+              if (itemTextTokens.length > 1) {
+                notes = itemTextTokens.slice(1).join(' ');
+              }
+            }
+          }
+
+          if (numTokens.length > 0) {
+            const parsedQty = parseFloat(convertArabicNumerals(numTokens[0]));
+            if (!isNaN(parsedQty) && parsedQty > 0) {
+              quantity = parsedQty;
+            }
+            if (numTokens.length > 1) {
+              indexStr = convertArabicNumerals(numTokens[numTokens.length - 1]);
+            }
+          }
+
+          if (!itemName && fullLineText.length >= 2) {
+            itemName = fullLineText;
+          }
+
+          if (!itemName || itemName.length < 2 || ['الإجمالي', 'المجموع'].some(kw => itemName.includes(kw))) {
+            continue;
+          }
+
+          let condition = 'good';
+          if (notes.includes('متهالك') || notes.includes('تالف') || notes.includes('عطلانة')) {
+            condition = 'needs_repair';
+          }
+
+          extractedItems.push({
+            index: convertArabicNumerals(indexStr),
+            systemId: sysIdVal,
+            name: itemName,
+            unit: unit,
+            quantity: quantity,
+            notes: notes,
+            vendor: vendor,
+            condition: condition,
+            serialNumber: serialVal,
+            categoryId: '',
+            custodianName: custodianName,
+          });
+
+          globalIndex++;
+        }
+      }
+
+      if (extractedItems.length === 0) {
+        setError('لم يتم استخراج أي بيانات من ملف PDF. تأكد أن الملف يحتوي على جداول أو نصوص قابلة للقراءة وليس صوراً فقط.');
+      } else {
+        setParsedAssets(extractedItems);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setError('حدث خطأ أثناء قراءة ملف PDF: ' + (err.message || ''));
+    }
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -132,9 +329,10 @@ export default function ImportDocxPage() {
     const isExcel = ['.xlsx', '.xls', '.csv'].includes(ext);
     const isDocx = ext === '.docx';
     const isJson = ext === '.json';
+    const isPdf = ext === '.pdf';
 
-    if (!isExcel && !isDocx && !isJson) {
-      setError('يرجى اختيار ملف بصيغة Excel (.xlsx, .xls)، Word (.docx)، أو JSON (.json)');
+    if (!isExcel && !isDocx && !isJson && !isPdf) {
+      setError('يرجى اختيار ملف بصيغة Excel (.xlsx, .xls)، Word (.docx)، PDF (.pdf)، أو JSON (.json)');
       return;
     }
 
@@ -143,6 +341,12 @@ export default function ImportDocxPage() {
     setReconcileResult(null);
 
     try {
+      // --- PDF file handling ---
+      if (isPdf) {
+        await handlePdfImport(file);
+        setIsParsing(false);
+        return;
+      }
       // --- JSON file handling (e.g. shrouk_inventory_final.json) ---
       if (isJson) {
         const text = await file.text();
@@ -626,7 +830,7 @@ export default function ImportDocxPage() {
           <CardHeader className="pt-8 pb-4">
             <CardTitle className="text-2xl font-bold text-slate-900 flex items-center gap-3">
               <FileSpreadsheet className="w-7 h-7 text-green-600" />
-              استيراد ومزامنة أصول من ملف Excel (.xlsx) أو Word (.docx)
+              استيراد ومزامنة أصول من ملف Excel (.xlsx)، Word (.docx)، أو PDF (.pdf)
             </CardTitle>
           </CardHeader>
           
@@ -644,7 +848,7 @@ export default function ImportDocxPage() {
               <div className="relative border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-10 text-center hover:bg-blue-50/30 transition-colors group">
                 <input
                   type="file"
-                  accept=".xlsx,.xls,.csv,.docx,.json"
+                  accept=".xlsx,.xls,.csv,.docx,.pdf,.json"
                   onChange={handleFileUpload}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
@@ -654,7 +858,7 @@ export default function ImportDocxPage() {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-slate-800 mb-1">
-                      {isParsing ? 'جاري قراءة الملف...' : 'اضغط أو اسحب ملف Excel (.xlsx / .xls) أو DOCX هنا لرفع البيانات'}
+                      {isParsing ? 'جاري قراءة الملف...' : 'اضغط أو اسحب ملف Excel (.xlsx / .xls)، Word (.docx)، أو PDF (.pdf) هنا لرفع البيانات'}
                     </h3>
                     <p className="text-slate-500 text-sm">
                       يدعم قراءة واستخراج أسماء الأصول، الأعداد، الملاحظات، العهد، وأكواد النظام المحدثة.

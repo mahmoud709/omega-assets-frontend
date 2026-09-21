@@ -18,7 +18,8 @@ import {
   ChevronRight,
   Layers,
   QrCode,
-  ClipboardList
+  ClipboardList,
+  ArrowLeftRight
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -40,12 +41,13 @@ export default function Navbar() {
 
 
   const navItems = [
-    { href: '/dashboard', label: 'الرئيسية', icon: Home, roles: ['admin', 'site_manager', 'viewer'] },
-    { href: '/assets', label: 'الأصول', icon: Package, roles: ['admin', 'site_manager', 'viewer'] },
-    { href: '/forms/return-form', label: 'ورقة العهدة', icon: ClipboardList, roles: ['admin', 'site_manager'] },
+    { href: '/dashboard', label: 'الرئيسية', icon: Home, roles: ['admin', 'site_manager', 'storekeeper', 'viewer'] },
+    { href: '/assets', label: 'الأصول والمخزون', icon: Package, roles: ['admin', 'site_manager', 'storekeeper', 'viewer'] },
+    { href: '/transactions', label: 'أوامر وحركات المخزن', icon: ArrowLeftRight, roles: ['admin', 'site_manager', 'storekeeper', 'viewer'] },
+    { href: '/forms/return-form', label: 'ورقة العهدة', icon: ClipboardList, roles: ['admin', 'site_manager', 'storekeeper'] },
     { href: '/reports/matrix', label: 'حصر شامل لكل المشاريع (Matrix)', icon: Layers, roles: ['admin', 'site_manager'] },
-    { href: '/projects', label: 'المشاريع', icon: FolderOpen, roles: ['admin', 'site_manager', 'viewer'] },
-    { href: '/employees', label: 'الموظفين', icon: Users, roles: ['admin', 'site_manager', 'viewer'] },
+    { href: '/projects', label: 'المشاريع', icon: FolderOpen, roles: ['admin', 'site_manager', 'storekeeper', 'viewer'] },
+    { href: '/employees', label: 'الموظفين', icon: Users, roles: ['admin', 'site_manager', 'storekeeper', 'viewer'] },
     { href: '/categories', label: 'الفئات', icon: Tags, roles: ['admin'] },
     { href: '/reports', label: 'التقارير والتحليلات', icon: FileText, roles: ['admin'] },
     { href: '/maintenance', label: 'طلبات الصيانة', icon: Wrench, roles: ['admin'] },
