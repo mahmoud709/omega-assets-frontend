@@ -19,9 +19,11 @@ import {
   Layers,
   QrCode,
   ClipboardList,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Bell
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { useTransactions } from '../hooks/useApi';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -33,12 +35,26 @@ export default function Navbar() {
     setIsOpen(false);
   }, [pathname]);
 
+  const isCompanyPage = pathname === '/company' || pathname.startsWith('/company/');
+  const { data: transData } = useTransactions(
+    user?.role !== 'admin' ? user?.siteId : undefined,
+    'project_transfer',
+    'pending',
+    1,
+    100,
+    Boolean(user) && !isCompanyPage
+  );
+
   // Hide Navbar completely for unauthenticated visitors (e.g. public QR scans)
   if (!user) return null;
 
   // Hide Navbar on the public company/QR landing page
-  if (pathname === '/company' || pathname.startsWith('/company/')) return null;
-
+  if (isCompanyPage) return null;
+  
+  const pendingCount = (transData?.data || []).filter(
+    (tx: any) => tx.transferStatus === 'pending_approval' && 
+    (user?.role === 'admin' || tx.targetProjectId?._id === user?.siteId || tx.targetProjectId === user?.siteId)
+  ).length;
 
   const navItems = [
     { href: '/dashboard', label: 'الرئيسية', icon: Home, roles: ['admin', 'site_manager', 'storekeeper', 'viewer'] },
@@ -96,6 +112,19 @@ export default function Navbar() {
 
             {/* Left side: User status & Logout */}
             <div className="flex items-center gap-4">
+              {/* Notification Bell */}
+              <Link href="/transactions" className="relative p-2 rounded-full hover:bg-slate-800 transition-colors">
+                <Bell className="w-5 h-5 text-slate-300" />
+                {pendingCount > 0 && (
+                  <span className="absolute top-0 right-0 -mr-1 -mt-1 flex h-4 w-4">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-4 w-4 bg-red-500 text-[9px] font-bold text-white items-center justify-center">
+                      {pendingCount}
+                    </span>
+                  </span>
+                )}
+              </Link>
+
               <div className="hidden sm:flex flex-col text-left">
                 <span className="text-sm font-bold text-slate-100">{user.fullName}</span>
                 <span className="text-xs text-blue-400 font-medium">
@@ -214,4 +243,3 @@ export default function Navbar() {
     </>
   );
 }
-

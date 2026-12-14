@@ -980,6 +980,7 @@ function AssetsContent() {
               )}
             </div>
 
+            <Link href="/materials/new" className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-800">+ {'\u0625\u0636\u0627\u0641\u0629 \u062e\u0627\u0645\u0629'}</Link>
             {/* Primary Action Button */}
             <Link href="/assets/new">
               <Button 
@@ -1194,6 +1195,7 @@ function AssetsContent() {
                         </TableCell>
                         <TableCell className="font-semibold text-slate-800">
                           <div>{asset.name}</div>
+                          {!asset.custodianName && !asset.currentCustodianId && <Link href={`/assets/${asset._id}/stock-card`} className="print:hidden text-xs font-bold text-blue-700 hover:underline">{'\u0643\u0627\u0631\u062a \u0627\u0644\u0635\u0646\u0641'}</Link>}
                         </TableCell>
                         <TableCell>
                           <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70 whitespace-nowrap">
@@ -1202,7 +1204,7 @@ function AssetsContent() {
                         </TableCell>
                         <TableCell>
                           <span className="font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">
-                            {asset.quantity || 1}
+                            {asset.quantity ?? 0}
                           </span>
                         </TableCell>
                         <TableCell>
@@ -1244,7 +1246,7 @@ function AssetsContent() {
                                 className="absolute left-6 top-10 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 flex flex-col py-1 overflow-hidden"
                               >
                                 <Link
-                                  href={`/transactions/new?assetId=${asset._id}&type=supply`}
+                                  href={`/transactions?assetId=${asset._id}&type=supply`}
                                   className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-50 transition-colors w-full text-right border-b border-slate-100"
                                   onClick={() => setOpenDropdownId(null)}
                                 >

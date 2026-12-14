@@ -588,7 +588,7 @@ export const useDeleteEmployee = () => {
   });
 };
 
-export const useTransactions = (projectId?: string, type?: string, status?: string, page = 1, limit = 20) => {
+export const useTransactions = (projectId?: string, type?: string, status?: string, page = 1, limit = 20, enabled = true) => {
   return useQuery({
     queryKey: ['transactions', projectId, type, status, page, limit],
     queryFn: async () => {
@@ -601,6 +601,7 @@ export const useTransactions = (projectId?: string, type?: string, status?: stri
       const response = await api.get(`/transactions?${params}`);
       return response.data;
     },
+    enabled,
   });
 };
 
@@ -656,6 +657,38 @@ export const useCreateTransferOrder = () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['assets'] });
       queryClient.invalidateQueries({ queryKey: ['custody'] });
+    },
+  });
+};
+
+export const useApproveTransfer = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await api.put(`/transactions/transfer/${id}/approve`);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['custody'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-transfers'] });
+    },
+  });
+};
+
+export const useRejectTransfer = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await api.put(`/transactions/transfer/${id}/reject`);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['custody'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-transfers'] });
     },
   });
 };

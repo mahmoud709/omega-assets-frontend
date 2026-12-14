@@ -8,9 +8,12 @@ import {
   useCategories,
   useAllEmployees,
   useAssets,
+  useAsset,
   useCreateSupplyOrder,
   useCreateIssueOrder,
   useCreateTransferOrder,
+  useApproveTransfer,
+  useRejectTransfer,
 } from '@/app/hooks/useApi';
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading } from '@/app/components';
 import { useState, useEffect } from 'react';
@@ -69,6 +72,8 @@ export default function TransactionsPage() {
   const [showSupplyModal, setShowSupplyModal] = useState(false);
   const [showIssueModal, setShowIssueModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [requestedSupplyAssetId, setRequestedSupplyAssetId] = useState('');
+  const [requestedAction, setRequestedAction] = useState('');
 
   // Supply Order Form State
   const createSupplyMutation = useCreateSupplyOrder();
@@ -77,7 +82,7 @@ export default function TransactionsPage() {
     vendorOrSupplier: '',
     invoiceNumber: '',
     notes: '',
-    items: [{ name: '', categoryId: '', quantity: 1, unit: 'عدد', unitCost: '', condition: 'good', notes: '' }],
+    items: [{ assetId: '', name: '', categoryId: '', quantity: 1, unit: 'عدد', unitCost: '', condition: 'good', notes: '' }],
   });
 
   // Issue Order Form State
@@ -85,25 +90,70 @@ export default function TransactionsPage() {
   const [issueForm, setIssueForm] = useState({
     projectId: '',
     targetProjectId: '',
+    costCenter: '',
     recipientName: '',
     recipientEmployeeId: '',
     notes: '',
-    items: [{ assetId: '', quantity: 1, notes: '' }],
+    items: [{ assetId: '', quantity: 1, unit: '', notes: '' }],
   });
 
   // Transfer Order Form State
   const createTransferMutation = useCreateTransferOrder();
+  const approveTransfer = useApproveTransfer();
+  const rejectTransfer = useRejectTransfer();
   const [transferForm, setTransferForm] = useState({
     projectId: '',
     targetProjectId: '',
+    costCenter: '',
     notes: '',
-    items: [{ assetId: '', quantity: 1, notes: '' }],
+    items: [{ assetId: '', quantity: 1, unit: '', notes: '' }],
   });
 
   // Assets — must come after form states so we can use their projectId values
   const activeProjectId = supplyForm.projectId || issueForm.projectId || transferForm.projectId || selectedProjectId || undefined;
   const { data: assetsData } = useAssets(activeProjectId, undefined, undefined, undefined, undefined, undefined, undefined, 1, 500);
+  const { data: requestedAssetData } = useAsset(requestedSupplyAssetId);
   const assets = Array.isArray(assetsData) ? assetsData : (assetsData?.data || []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('type');
+    if (action === 'supply' || action === 'issue' || action === 'transfer') {
+      setRequestedAction(action);
+      setRequestedSupplyAssetId(params.get('assetId') || '');
+      if (action === 'supply') setShowSupplyModal(true);
+      if (action === 'issue') setShowIssueModal(true);
+      if (action === 'transfer') setShowTransferModal(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const asset = requestedAssetData?.asset;
+    if (!asset) return;
+
+    const projectId = asset.projectId?._id || asset.projectId || '';
+    const categoryId = asset.categoryId?._id || asset.categoryId || '';
+    setSelectedProjectId(projectId);
+    if (requestedAction === 'issue') setIssueForm(prev => ({ ...prev, projectId, items: [{ assetId: asset._id, quantity: 1, unit: asset.unit || '', notes: '' }] }));
+    if (requestedAction === 'transfer') setTransferForm(prev => ({ ...prev, projectId, items: [{ assetId: asset._id, quantity: 1, unit: asset.unit || '', notes: '' }] }));
+    if (requestedAction !== 'supply') { setRequestedSupplyAssetId(''); return; }
+    setSupplyForm((prev) => ({
+      ...prev,
+      projectId,
+      items: [
+        {
+          ...prev.items[0],
+          assetId: asset._id,
+          name: asset.name,
+          categoryId,
+          unit: asset.unit || prev.items[0].unit,
+          condition: asset.condition || prev.items[0].condition,
+        },
+        ...prev.items.slice(1),
+      ],
+    }));
+    setRequestedSupplyAssetId('');
+  }, [requestedAssetData, requestedAction]);
 
   // Auto-select default project for storekeeper (only one project assigned)
   useEffect(() => {
@@ -122,7 +172,7 @@ export default function TransactionsPage() {
   const addSupplyItem = () => {
     setSupplyForm({
       ...supplyForm,
-      items: [...supplyForm.items, { name: '', categoryId: '', quantity: 1, unit: 'عدد', unitCost: '', condition: 'good', notes: '' }],
+      items: [...supplyForm.items, { assetId: '', name: '', categoryId: '', quantity: 1, unit: 'عدد', unitCost: '', condition: 'good', notes: '' }],
     });
   };
 
@@ -148,7 +198,7 @@ export default function TransactionsPage() {
         vendorOrSupplier: '',
         invoiceNumber: '',
         notes: '',
-        items: [{ name: '', categoryId: '', quantity: 1, unit: 'عدد', unitCost: '', condition: 'good', notes: '' }],
+        items: [{ assetId: '', name: '', categoryId: '', quantity: 1, unit: 'عدد', unitCost: '', condition: 'good', notes: '' }],
       });
       refetch();
     } catch (err: any) {
@@ -160,7 +210,7 @@ export default function TransactionsPage() {
   const addIssueItem = () => {
     setIssueForm({
       ...issueForm,
-      items: [...issueForm.items, { assetId: '', quantity: 1, notes: '' }],
+      items: [...issueForm.items, { assetId: '', quantity: 1, unit: '', notes: '' }],
     });
   };
 
@@ -184,10 +234,11 @@ export default function TransactionsPage() {
       setIssueForm({
         projectId: '',
         targetProjectId: '',
+        costCenter: '',
         recipientName: '',
         recipientEmployeeId: '',
         notes: '',
-        items: [{ assetId: '', quantity: 1, notes: '' }],
+        items: [{ assetId: '', quantity: 1, unit: '', notes: '' }],
       });
       refetch();
     } catch (err: any) {
@@ -199,7 +250,7 @@ export default function TransactionsPage() {
   const addTransferItem = () => {
     setTransferForm({
       ...transferForm,
-      items: [...transferForm.items, { assetId: '', quantity: 1, notes: '' }],
+      items: [...transferForm.items, { assetId: '', quantity: 1, unit: '', notes: '' }],
     });
   };
 
@@ -223,12 +274,33 @@ export default function TransactionsPage() {
       setTransferForm({
         projectId: '',
         targetProjectId: '',
+        costCenter: '',
         notes: '',
-        items: [{ assetId: '', quantity: 1, notes: '' }],
+        items: [{ assetId: '', quantity: 1, unit: '', notes: '' }],
       });
       refetch();
     } catch (err: any) {
       alert(err?.response?.data?.message || 'فشل إذن النقل');
+    }
+  };
+
+  const handleApproveTransfer = async (id: string) => {
+    if (!confirm('هل أنت متأكد من استلام الأصول من هذا النقل؟')) return;
+    try {
+      await approveTransfer.mutateAsync(id);
+      refetch();
+    } catch (err: any) {
+      alert(err?.response?.data?.message || 'فشل قبول إذن النقل');
+    }
+  };
+
+  const handleRejectTransfer = async (id: string) => {
+    if (!confirm('هل أنت متأكد من رفض هذا النقل؟ سيتم إعادة الأصول للمشروع المصدر.')) return;
+    try {
+      await rejectTransfer.mutateAsync(id);
+      refetch();
+    } catch (err: any) {
+      alert(err?.response?.data?.message || 'فشل رفض إذن النقل');
     }
   };
 
@@ -421,16 +493,41 @@ export default function TransactionsPage() {
                         <TableCell className="text-xs text-slate-600 font-medium">
                           {tx.createdByName || tx.createdBy?.fullName || 'أمين المخزن'}
                         </TableCell>
-                        <TableCell className="text-center">
-                          <Link href={`/transactions/${tx.transactionNumber}/print`}>
-                            <Button
-                              variant="secondary"
-                              className="px-3 py-1 text-xs font-bold border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 flex items-center gap-1.5 mx-auto cursor-pointer"
-                            >
-                              <Printer className="w-3.5 h-3.5 text-blue-600" />
-                              عرض وتوقيع السند A4
-                            </Button>
-                          </Link>
+                        <TableCell className="text-center flex justify-center gap-2 items-center">
+                          {tx.type === 'project_transfer' && tx.transferStatus === 'pending_approval' ? (
+                            (user?.role === 'admin' || user?.siteId === tx.targetProjectId?._id) ? (
+                              <div className="flex gap-2">
+                                <Button
+                                  onClick={() => handleApproveTransfer(tx._id)}
+                                  className="px-3 py-1 text-xs font-bold bg-green-600 hover:bg-green-700 text-white flex items-center gap-1.5"
+                                >
+                                  <CheckCircle className="w-3.5 h-3.5" />
+                                  استلام
+                                </Button>
+                                <Button
+                                  onClick={() => handleRejectTransfer(tx._id)}
+                                  className="px-3 py-1 text-xs font-bold bg-red-600 hover:bg-red-700 text-white flex items-center gap-1.5"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  رفض
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-1 rounded-md border border-amber-200">
+                                قيد الانتظار
+                              </span>
+                            )
+                          ) : (
+                            <Link href={`/transactions/${tx.transactionNumber}/print`}>
+                              <Button
+                                variant="secondary"
+                                className="px-3 py-1 text-xs font-bold border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5 text-blue-600" />
+                                طباعة
+                              </Button>
+                            </Link>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -464,7 +561,7 @@ export default function TransactionsPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleSupplySubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
+              <form onSubmit={handleSupplySubmit} className="min-w-0 p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-4 flex-1">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">المشروع / المخزن *</label>
@@ -515,15 +612,16 @@ export default function TransactionsPage() {
                     {supplyForm.items.map((item, idx) => (
                       <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                         {/* Quick Selection Dropdown */}
-                        <div className="flex justify-between items-center gap-2 mb-1">
+                        <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
                           <span className="text-[11px] font-bold text-slate-500">البند #{idx + 1}</span>
                           <select
-                            className="text-xs p-1.5 border border-emerald-300 rounded-lg bg-emerald-50/70 text-emerald-900 font-bold focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                            className="min-w-0 max-w-full text-xs p-1.5 border border-emerald-300 rounded-lg bg-emerald-50/70 text-emerald-900 font-bold focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                             onChange={(e) => {
                               if (!e.target.value) return;
                               const selectedAsset = assets.find((a: any) => a._id === e.target.value);
                               if (selectedAsset) {
                                 const newItems = [...supplyForm.items];
+                                newItems[idx].assetId = selectedAsset._id;
                                 newItems[idx].name = selectedAsset.name;
                                 if (selectedAsset.categoryId) {
                                   newItems[idx].categoryId = typeof selectedAsset.categoryId === 'object' ? selectedAsset.categoryId._id : selectedAsset.categoryId;
@@ -539,14 +637,14 @@ export default function TransactionsPage() {
                             <option value="">🔍 اختر من الأصول المسجلة بالمخزن للتعبئة التلقائية...</option>
                             {assets.map((ast: any) => (
                               <option key={ast._id} value={ast._id}>
-                                {ast.name} {ast.categoryId?.name ? `(${ast.categoryId.name})` : ''} - المتاح: {ast.quantity || 1}
+                                {ast.name} {ast.categoryId?.name ? `(${ast.categoryId.name})` : ''} - المتاح: {ast.quantity ?? 0}
                               </option>
                             ))}
                           </select>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                          <div className="md:col-span-2">
+                        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="min-w-0">
                             <input
                               type="text"
                               required
@@ -557,10 +655,12 @@ export default function TransactionsPage() {
                                 const val = e.target.value;
                                 const newItems = [...supplyForm.items];
                                 newItems[idx].name = val;
+                                newItems[idx].assetId = '';
                                 
                                 // Auto match category & unit if typed name matches an existing asset
                                 const matched = assets.find((a: any) => a.name === val);
                                 if (matched) {
+                                  newItems[idx].assetId = matched._id;
                                   if (matched.categoryId) {
                                     newItems[idx].categoryId = typeof matched.categoryId === 'object' ? matched.categoryId._id : matched.categoryId;
                                   }
@@ -588,7 +688,7 @@ export default function TransactionsPage() {
                                 newItems[idx].categoryId = e.target.value;
                                 setSupplyForm({ ...supplyForm, items: newItems });
                               }}
-                              className="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                              className="min-w-0 w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
                             >
                               <option value="">الفئة (اختياري)</option>
                               {(Array.isArray(categories) ? categories : []).map((c: any) => (
@@ -596,10 +696,11 @@ export default function TransactionsPage() {
                               ))}
                             </select>
                           </div>
-                          <div className="flex gap-1 items-center">
+                          <div className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-4">
                             <input
                               type="number"
-                              min="1"
+                              min="0.000001"
+                              step="any"
                               required
                               placeholder="الكمية"
                               value={item.quantity}
@@ -608,7 +709,7 @@ export default function TransactionsPage() {
                                 newItems[idx].quantity = Number(e.target.value);
                                 setSupplyForm({ ...supplyForm, items: newItems });
                               }}
-                              className="w-20 p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                              className="min-w-0 w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
                             />
                             <input
                               type="text"
@@ -619,10 +720,11 @@ export default function TransactionsPage() {
                                 newItems[idx].unit = e.target.value;
                                 setSupplyForm({ ...supplyForm, items: newItems });
                               }}
-                              className="w-24 p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                              className="min-w-0 w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
                             />
+                            <input type="number" min="0" step="any" placeholder={'\u0633\u0639\u0631 \u0627\u0644\u0648\u062d\u062f\u0629'} value={item.unitCost} onChange={e => { const newItems = [...supplyForm.items]; newItems[idx].unitCost = e.target.value; setSupplyForm({ ...supplyForm, items: newItems }); }} className="min-w-0 w-full p-2 border rounded-lg text-xs" />
                             {supplyForm.items.length > 1 && (
-                              <button type="button" onClick={() => removeSupplyItem(idx)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg">
+                              <button type="button" onClick={() => removeSupplyItem(idx)} className="min-w-0 justify-self-start p-2 text-red-600 hover:bg-red-50 rounded-lg">
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             )}
@@ -674,7 +776,7 @@ export default function TransactionsPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleIssueSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
+              <form onSubmit={handleIssueSubmit} className="min-w-0 p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-4 flex-1">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">المشروع المصدر (المخزن) *</label>
@@ -750,33 +852,47 @@ export default function TransactionsPage() {
                     </Button>
                   </div>
 
+                  <label className="block text-sm font-bold">{'\u0645\u0631\u0643\u0632 \u0627\u0644\u062a\u0643\u0644\u0641\u0629'}
+                    <input className="w-full p-2 border rounded" value={issueForm.costCenter} onChange={e => setIssueForm({ ...issueForm, costCenter: e.target.value })} />
+                  </label>
                   <div className="space-y-3">
                     {issueForm.items.map((item, idx) => (
                       <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                          <div className="md:col-span-3">
+                          <div className="min-w-0 md:col-span-3">
                             <select
                               required
                               value={item.assetId}
                               onChange={(e) => {
                                 const newItems = [...issueForm.items];
                                 newItems[idx].assetId = e.target.value;
+                                newItems[idx].unit = assets.find((a: any) => a._id === e.target.value)?.unit || '';
                                 setIssueForm({ ...issueForm, items: newItems });
                               }}
-                              className="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                              className="min-w-0 w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
                             >
                               <option value="">-- اختر الأصل المتاح في المخزن --</option>
                               {assets.map((ast: any) => (
                                 <option key={ast._id} value={ast._id}>
-                                  {ast.name} ({ast.systemId}) - المتاح: {ast.quantity || 1} {ast.unit || 'عدد'}
+                                  {ast.name} ({ast.systemId}) - المتاح: {ast.quantity ?? 0} {ast.unit || 'عدد'}
                                 </option>
                               ))}
                             </select>
+                            <select aria-label="Unit" value={item.unit} onChange={(e) => {
+                              const newItems = [...issueForm.items];
+                              newItems[idx].unit = e.target.value;
+                              setIssueForm({ ...issueForm, items: newItems });
+                            }} className="w-full p-2 border border-slate-300 rounded-lg text-xs">
+                              {(() => { const asset = assets.find((a: any) => a._id === item.assetId); return asset ? [asset.unit || '\u0639\u062f\u062f', ...(asset.alternateUnits || []).map((u: any) => u.name)].map((unit: string) => <option key={unit} value={unit}>{unit}</option>) : <option value="">Unit</option>; })()}
+                            </select>
+                            {(() => { const a = assets.find((x: any) => x._id === item.assetId); if (!a) return null; const factor = item.unit === a.unit ? 1 : a.alternateUnits?.find((u: any) => u.name === item.unit)?.factor; const needed = Number(item.quantity) * (factor || 0); return <p className={needed > (a.quantity ?? 0) ? 'text-xs text-red-700 mt-1' : 'text-xs text-slate-500 mt-1'}>{'\u0627\u0644\u0645\u062a\u0627\u062d'}: {a.quantity ?? 0} {a.unit} ? {'\u0627\u0644\u0645\u0637\u0644\u0648\u0628'}: {needed} {a.unit}{needed > (a.quantity ?? 0) && ' ? \u0627\u0644\u0643\u0645\u064a\u0629 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0631\u0635\u064a\u062f'}</p>; })()}
+
                           </div>
-                          <div className="flex gap-1 items-center">
+                          <div className="flex min-w-0 gap-1 items-center">
                             <input
                               type="number"
-                              min="1"
+                              min="0.000001"
+                              step="any"
                               required
                               placeholder="الكمية"
                               value={item.quantity}
@@ -785,7 +901,7 @@ export default function TransactionsPage() {
                                 newItems[idx].quantity = Number(e.target.value);
                                 setIssueForm({ ...issueForm, items: newItems });
                               }}
-                              className="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                              className="min-w-0 w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
                             />
                             {issueForm.items.length > 1 && (
                               <button type="button" onClick={() => removeIssueItem(idx)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg">
@@ -840,7 +956,7 @@ export default function TransactionsPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleTransferSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
+              <form onSubmit={handleTransferSubmit} className="min-w-0 p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-4 flex-1">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">من المشروع (المصدر) *</label>
@@ -881,33 +997,47 @@ export default function TransactionsPage() {
                     </Button>
                   </div>
 
+                  <label className="block text-sm font-bold">{'\u0645\u0631\u0643\u0632 \u0627\u0644\u062a\u0643\u0644\u0641\u0629'}
+                    <input className="w-full p-2 border rounded" value={transferForm.costCenter} onChange={e => setTransferForm({ ...transferForm, costCenter: e.target.value })} />
+                  </label>
                   <div className="space-y-3">
                     {transferForm.items.map((item, idx) => (
                       <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                          <div className="md:col-span-3">
+                          <div className="min-w-0 md:col-span-3">
                             <select
                               required
                               value={item.assetId}
                               onChange={(e) => {
                                 const newItems = [...transferForm.items];
                                 newItems[idx].assetId = e.target.value;
+                                newItems[idx].unit = assets.find((a: any) => a._id === e.target.value)?.unit || '';
                                 setTransferForm({ ...transferForm, items: newItems });
                               }}
-                              className="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                              className="min-w-0 w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
                             >
                               <option value="">-- اختر الأصل من المشروع --</option>
                               {assets.map((ast: any) => (
                                 <option key={ast._id} value={ast._id}>
-                                  {ast.name} ({ast.systemId}) - المتاح: {ast.quantity || 1} {ast.unit || 'عدد'}
+                                  {ast.name} ({ast.systemId}) - المتاح: {ast.quantity ?? 0} {ast.unit || 'عدد'}
                                 </option>
                               ))}
                             </select>
+                            <select aria-label="Unit" value={item.unit} onChange={(e) => {
+                              const newItems = [...transferForm.items];
+                              newItems[idx].unit = e.target.value;
+                              setTransferForm({ ...transferForm, items: newItems });
+                            }} className="w-full p-2 border border-slate-300 rounded-lg text-xs">
+                              {(() => { const asset = assets.find((a: any) => a._id === item.assetId); return asset ? [asset.unit || '\u0639\u062f\u062f', ...(asset.alternateUnits || []).map((u: any) => u.name)].map((unit: string) => <option key={unit} value={unit}>{unit}</option>) : <option value="">Unit</option>; })()}
+                            </select>
+                            {(() => { const a = assets.find((x: any) => x._id === item.assetId); if (!a) return null; const factor = item.unit === a.unit ? 1 : a.alternateUnits?.find((u: any) => u.name === item.unit)?.factor; const needed = Number(item.quantity) * (factor || 0); return <p className={needed > (a.quantity ?? 0) ? 'text-xs text-red-700 mt-1' : 'text-xs text-slate-500 mt-1'}>{'\u0627\u0644\u0645\u062a\u0627\u062d'}: {a.quantity ?? 0} {a.unit} ? {'\u0627\u0644\u0645\u0637\u0644\u0648\u0628'}: {needed} {a.unit}{needed > (a.quantity ?? 0) && ' ? \u0627\u0644\u0643\u0645\u064a\u0629 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0631\u0635\u064a\u062f'}</p>; })()}
+
                           </div>
-                          <div className="flex gap-1 items-center">
+                          <div className="flex min-w-0 gap-1 items-center">
                             <input
                               type="number"
-                              min="1"
+                              min="0.000001"
+                              step="any"
                               required
                               placeholder="الكمية"
                               value={item.quantity}
@@ -916,7 +1046,7 @@ export default function TransactionsPage() {
                                 newItems[idx].quantity = Number(e.target.value);
                                 setTransferForm({ ...transferForm, items: newItems });
                               }}
-                              className="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                              className="min-w-0 w-full p-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
                             />
                             {transferForm.items.length > 1 && (
                               <button type="button" onClick={() => removeTransferItem(idx)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg">

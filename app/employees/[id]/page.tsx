@@ -22,6 +22,9 @@ export default function EmployeeCustodyReport() {
     undefined, undefined, undefined, undefined, undefined, employeeId, undefined, 1, 1000
   );
   const assets = assetsData?.data || [];
+  const allAssetsAreVehicles = assets.length > 0 && assets.every(
+    (asset: any) => asset.categoryId?.name === 'مركبات'
+  );
 
   if (employeeLoading || assetsLoading) return <Loading />;
 
@@ -183,7 +186,7 @@ export default function EmployeeCustodyReport() {
             </div>
 
             {/* Employee Details */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50/80 border border-slate-200/80 p-5 print:p-4 rounded-2xl mb-6 print:mb-5 text-right" dir="rtl">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 bg-slate-50/80 border border-slate-200/80 p-5 print:p-4 rounded-2xl mb-6 print:mb-5 text-right" dir="rtl">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-1.5 text-slate-500">
                   <User className="w-4 h-4 text-slate-400" />
@@ -210,7 +213,7 @@ export default function EmployeeCustodyReport() {
                 <span className="text-base font-bold text-slate-800">{employee.department || 'غير متوفر'}</span>
               </div>
               
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 md:col-span-2 min-w-0">
                 <div className="flex items-center gap-1.5 text-slate-500">
                   <Calendar className="w-4 h-4 text-slate-400" />
                   <span className="text-xs font-semibold text-slate-600">المشاريع التابع لها</span>
@@ -218,12 +221,12 @@ export default function EmployeeCustodyReport() {
                 <div className="flex flex-wrap gap-1.5 mt-0.5">
                   {employee.projectIds && employee.projectIds.length > 0 ? (
                     employee.projectIds.map((proj: any) => (
-                      <span key={proj._id || proj} className="text-xs font-bold text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200/80">
+                      <span key={proj._id || proj} className="text-xs font-bold text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200/80 whitespace-nowrap">
                         {proj.name || proj}
                       </span>
                     ))
                   ) : (
-                    <span className="text-base font-bold text-blue-700">{employee.projectId?.name || 'غير متوفر'}</span>
+                    <span className="text-base font-bold text-blue-700 whitespace-nowrap">{employee.projectId?.name || 'غير متوفر'}</span>
                   )}
                 </div>
               </div>
@@ -240,8 +243,8 @@ export default function EmployeeCustodyReport() {
                         <th className="p-3.5 print:p-2.5 text-xs">م</th>
                         <th className="p-3.5 print:p-2.5 text-xs">اسم الأصل / العهدة</th>
                         <th className="p-3.5 print:p-2.5 text-xs">المشروع الحالي</th>
-                        <th className="p-3.5 print:p-2.5 text-xs">الكمية</th>
-                        <th className="p-3.5 print:p-2.5 text-xs">الحالة</th>
+                        {!allAssetsAreVehicles && <th className="p-3.5 print:p-2.5 text-xs">الكمية</th>}
+                        {!allAssetsAreVehicles && <th className="p-3.5 print:p-2.5 text-xs">الحالة</th>}
                         <th className="p-3.5 print:p-2.5 text-xs">ملاحظات</th>
                       </tr>
                     </thead>
@@ -261,20 +264,20 @@ export default function EmployeeCustodyReport() {
                             <td className="p-3.5 print:p-2.5 text-xs font-bold text-blue-700">
                               {asset.projectId?.name || 'المشروع الحالي'}
                             </td>
-                            <td className="p-3.5 print:p-2.5 text-xs font-bold text-slate-600">
+                            {!allAssetsAreVehicles && <td className="p-3.5 print:p-2.5 text-xs font-bold text-slate-600">
                               {asset.quantity || 1}
-                            </td>
-                            <td className="p-3.5 print:p-2.5 text-xs font-bold text-slate-700">
+                            </td>}
+                            {!allAssetsAreVehicles && <td className="p-3.5 print:p-2.5 text-xs font-bold text-slate-700">
                               {asset.condition === 'excellent' ? 'ممتاز' :
                                asset.condition === 'good' ? 'جيد' :
                                asset.condition === 'needs_repair' ? 'يحتاج إصلاح' :
                                asset.condition === 'scrapped' ? 'تالف' : asset.condition}
-                            </td>
-                            <td className="p-3.5 print:p-2.5 text-xs text-slate-400">.......................</td>
+                            </td>}
+                            <td className="p-3.5 print:p-2.5 text-xs text-slate-700">{asset.notes || asset.specifications?.['ملاحظات'] || '-'}</td>
                           </tr>
                           {asset.categoryId?.name === 'مركبات' && asset.specifications && Object.keys(asset.specifications).length > 0 && (
                             <tr className="bg-slate-50/50 print:bg-transparent print:border-b print:border-slate-300">
-                              <td colSpan={6} className="p-3.5 print:p-2.5 border-t border-slate-100">
+                              <td colSpan={allAssetsAreVehicles ? 4 : 6} className="p-3.5 print:p-2.5 border-t border-slate-100">
                                 <div className="text-xs font-normal text-slate-700">
                                   <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                                     <span className="font-bold text-slate-900 border-l-2 border-blue-500 pl-2 ml-2">بيانات المركبة:</span>

@@ -21,6 +21,7 @@ export default function EditAsset() {
     name: '',
     categoryId: '',
     quantity: 1,
+    alternateUnits: [] as { name: string; factor: number }[],
     serialNumber: '',
     condition: 'good',
     purchaseDate: '',
@@ -49,7 +50,8 @@ export default function EditAsset() {
       setFormData({
         name: a.name || '',
         categoryId: a.categoryId?._id || a.categoryId || '',
-        quantity: a.quantity || 1,
+        quantity: a.quantity ?? 0,
+        alternateUnits: (a.alternateUnits || []).map((u: any) => ({ name: u.name, factor: u.factor })),
         serialNumber: a.serialNumber || '',
         condition: a.condition || 'good',
         purchaseDate: a.purchaseDate ? new Date(a.purchaseDate).toISOString().split('T')[0] : '',
@@ -412,6 +414,16 @@ export default function EditAsset() {
                   {updateMutation.isPending ? 'جاري الحفظ...' : 'حفظ التعديلات'}
                 </Button>
               </div>
+              <section className="p-4 border rounded-xl space-y-3">
+                <h3 className="font-bold">{'\u0648\u062d\u062f\u0627\u062a \u0625\u0636\u0627\u0641\u064a\u0629'}</h3>
+                <p className="text-sm">{'\u0645\u0639\u0627\u0645\u0644 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0647\u0648 \u0639\u062f\u062f \u0627\u0644\u0648\u062d\u062f\u0627\u062a \u0627\u0644\u0623\u0633\u0627\u0633\u064a\u0629 \u0641\u064a \u0627\u0644\u0648\u062d\u062f\u0629 \u0627\u0644\u0625\u0636\u0627\u0641\u064a\u0629'} ({assetData?.asset?.unit})</p>
+                {formData.alternateUnits.map((u, index) => <div key={index} className="flex gap-2">
+                  <input required value={u.name} placeholder="Unit" className="border rounded p-2" onChange={e => setFormData(prev => ({...prev, alternateUnits: prev.alternateUnits.map ( (x, i) => i === index ? {...x, name: e.target.value} : x )}))} />
+                  <input required type="number" min="0.000001" step="any" value={u.factor} className="border rounded p-2" onChange={e => setFormData(prev => ({...prev, alternateUnits: prev.alternateUnits.map((x, i) => i === index ? {...x, factor: Number(e.target.value)} : x)}))} />
+                  <button type="button" onClick={() => setFormData(prev => ({...prev, alternateUnits: prev.alternateUnits.filter((_, i) => i !== index)}))}>?</button>
+                </div>)}
+                <button type="button" className="text-blue-700" onClick={() => setFormData(prev => ({...prev, alternateUnits: [...prev.alternateUnits, {name: '', factor: 1}]}))}>+ {'\u0625\u0636\u0627\u0641\u0629 \u0648\u062d\u062f\u0629'}</button>
+              </section>
             </form>
           </CardBody>
         </Card>

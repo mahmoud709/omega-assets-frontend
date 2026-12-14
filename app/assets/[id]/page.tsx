@@ -8,6 +8,8 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Send, AlertTriangle, X, Hammer, Minus } from 'lucide-react';
 import QRCode from 'react-qr-code';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import api from '@/app/lib/api';
 
 export default function AssetDetailPage() {
   const { user } = useAuth();
@@ -22,6 +24,12 @@ export default function AssetDetailPage() {
   const transferCustody = useTransferCustody();
 
   const asset = assetData?.asset;
+  const [returnQuantity, setReturnQuantity] = useState('');
+  const [returnMessage, setReturnMessage] = useState('');
+  const [returnPending, setReturnPending] = useState(false);
+  const [returnStockId, setReturnStockId] = useState('');
+  const queryClient = useQueryClient();
+  const { data: returnCandidates } = useQuery({ queryKey: ['return-candidates', asset?.projectId?._id || asset?.projectId], enabled: !!asset && !asset.stockAssetId && !!(asset.custodianName || asset.currentCustodianId), queryFn: async () => (await api.get('/assets', { params: { projectId: asset.projectId?._id || asset.projectId, assignment: 'stock', limit: 100 } })).data.data });
   const history = historyData?.data || [];
   const maintenanceTasks = mTasksData?.data || [];
 
@@ -118,6 +126,18 @@ export default function AssetDetailPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {isAuthenticated && asset && <div className="max-w-6xl mx-auto p-4 text-right" dir="rtl">
+        <Link href={`/assets/${asset._id}/stock-card`} className="text-blue-700 font-bold">{"\u0643\u0627\u0631\u062a \u062d\u0631\u0643\u0629 \u0627\u0644\u0635\u0646\u0641"}</Link>
+        {(asset.stockAssetId || asset.custodianName || asset.currentCustodianId) && <form className="flex flex-wrap gap-2 mt-3" onSubmit={async e => { e.preventDefault(); if (returnPending) return; setReturnPending(true); try { const api = (await import('@/app/lib/api')).default; await api.post('/transactions/return', { custodyAssetId: asset._id, stockAssetId: returnStockId || undefined, quantity: Number(returnQuantity) }); setReturnMessage('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u0645\u0631\u062a\u062c\u0639'); setReturnQuantity(''); await queryClient.invalidateQueries({ queryKey: ['asset', assetId] }); } catch (err: any) { setReturnMessage(err?.response?.data?.message || 'Return failed'); } finally { setReturnPending(false); } }}>
+          {!asset.stockAssetId && <select required value={returnStockId} onChange={e => setReturnStockId(e.target.value)} className="border p-2 rounded">
+            <option value="">{'\u0627\u062e\u062a\u0631 \u0635\u0646\u0641 \u0627\u0644\u0645\u062e\u0632\u0646 \u0627\u0644\u0623\u0635\u0644\u064a'}</option>
+            {(returnCandidates || []).filter((a: any) => a._id !== asset._id && a.name === asset.name && (a.categoryId?._id || a.categoryId) === (asset.categoryId?._id || asset.categoryId) && a.unit === asset.unit).map((a: any) => <option key={a._id} value={a._id}>{a.name} ? {a.systemId}</option>)}
+          </select>}
+          <input type="number" min="0.000001" step="any" required value={returnQuantity} onChange={e => setReturnQuantity(e.target.value)} className="border p-2 rounded" aria-label="Return quantity" />
+          <span>{asset.unit}</span><button className="bg-blue-700 text-white p-2 rounded disabled:opacity-50" disabled={returnPending} type="submit">{"\u062a\u0633\u062c\u064a\u0644 \u0645\u0631\u062a\u062c\u0639"}</button><span>{returnMessage}</span>
+        </form>}
+      </div>}
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <button
           onClick={() => router.back()}

@@ -45,28 +45,28 @@ export function generateColoredHTMLExcel(options: ExcelExportOptions): string {
     for (const r of options.previewRows) {
       if (r.isHeader) {
         rowsHTML += `
-          <tr style="height: 34px;">
-            <td colspan="5" style="background-color: #EDE9FE !important; color: #4C1D95 !important; font-size: 13pt; font-weight: 700; text-align: right; padding: 8px 12px; border-top: 1px solid #DDD6FE; border-bottom: 1px solid #DDD6FE; border-left: 3px solid #1E293B !important;">
+          <tr style="height: 25px;">
+            <td colspan="5" style="background-color: #FFFF00 !important; color: #000000 !important; font-size: 10pt; font-weight: 700; text-align: center; padding: 3px 8px; border: 1px solid #000000;">
               ${escapeXML(r.title)}
             </td>
           </tr>`;
       } else {
         const itemIdx = r['م'] !== undefined ? r['م'] : globalIndex++;
         rowsHTML += `
-          <tr style="height: 32px;">
-            <td style="background-color: #F8FAFC !important; color: #1E293B !important; font-size: 11.5pt; font-weight: 700; text-align: center; border-left: 3px solid #1E293B !important; border-bottom: 1px solid #E2E8F0; border-right: 1px solid #CBD5E1;">
+          <tr style="height: 24px;">
+            <td style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 600; text-align: center; border: 1px solid #000000;">
               ${itemIdx}
             </td>
-            <td style="font-size: 12pt; font-weight: 600; color: #0F172A; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
               ${escapeXML(r['اسم الأصل'] || '-')}
             </td>
-            <td style="font-size: 12pt; font-weight: 700; color: #1D4ED8; text-align: center; padding: 6px; border-bottom: 1px solid #E2E8F0; background-color: #EFF6FF !important;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; text-align: center; padding: 3px; border: 1px solid #000000; background-color: #FFFFFF !important;">
               ${r['الرصيد'] || 1}
             </td>
-            <td style="font-size: 11.5pt; font-weight: 500; color: #334155; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
               ${escapeXML(r['العهدة الحالية (المسؤول)'] || 'عهدة المشروع (المخزن)')}
             </td>
-            <td style="font-size: 11pt; color: #475569; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
               ${escapeXML(r['الملاحظات'] || '-')}
             </td>
           </tr>`;
@@ -80,8 +80,8 @@ export function generateColoredHTMLExcel(options: ExcelExportOptions): string {
       if (group.items.length === 0) continue;
 
       rowsHTML += `
-        <tr style="height: 34px;">
-          <td colspan="5" style="background-color: #EDE9FE !important; color: #4C1D95 !important; font-size: 13pt; font-weight: 700; text-align: right; padding: 8px 12px; border-top: 1px solid #DDD6FE; border-bottom: 1px solid #DDD6FE; border-left: 3px solid #1E293B !important;">
+        <tr style="height: 25px;">
+          <td colspan="5" style="background-color: #FFFF00 !important; color: #000000 !important; font-size: 10pt; font-weight: 700; text-align: center; padding: 3px 8px; border: 1px solid #000000;">
             ${escapeXML(group.category.name)}
           </td>
         </tr>`;
@@ -89,20 +89,20 @@ export function generateColoredHTMLExcel(options: ExcelExportOptions): string {
       for (const item of group.items) {
         const a = item.asset;
         rowsHTML += `
-          <tr style="height: 32px;">
-            <td style="background-color: #F8FAFC !important; color: #1E293B !important; font-size: 11.5pt; font-weight: 700; text-align: center; border-left: 3px solid #1E293B !important; border-bottom: 1px solid #E2E8F0; border-right: 1px solid #CBD5E1;">
+          <tr style="height: 24px;">
+            <td style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 600; text-align: center; border: 1px solid #000000;">
               ${globalIndex++}
             </td>
-            <td style="font-size: 12pt; font-weight: 600; color: #0F172A; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
               ${escapeXML(a.name || '-')}
             </td>
-            <td style="font-size: 12pt; font-weight: 700; color: #1D4ED8; text-align: center; padding: 6px; border-bottom: 1px solid #E2E8F0; background-color: #EFF6FF !important;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; text-align: center; padding: 3px; border: 1px solid #000000; background-color: #FFFFFF !important;">
               ${a.quantity || 1}
             </td>
-            <td style="font-size: 11.5pt; font-weight: 500; color: #334155; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
               ${escapeXML(a.currentCustodianId?.fullName || a.custodianName || 'عهدة المشروع (المخزن)')}
             </td>
-            <td style="font-size: 11pt; color: #475569; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+            <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
               ${escapeXML(a.notes || a.specifications?.['ملاحظات'] || '-')}
             </td>
           </tr>`;
@@ -112,20 +112,20 @@ export function generateColoredHTMLExcel(options: ExcelExportOptions): string {
     let globalIndex = 1;
     for (const a of options.assets) {
       rowsHTML += `
-        <tr style="height: 32px;">
-          <td style="background-color: #F8FAFC !important; color: #1E293B !important; font-size: 11.5pt; font-weight: 700; text-align: center; border-left: 3px solid #1E293B !important; border-bottom: 1px solid #E2E8F0; border-right: 1px solid #CBD5E1;">
+        <tr style="height: 24px;">
+          <td style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 600; text-align: center; border: 1px solid #000000;">
             ${globalIndex++}
           </td>
-          <td style="font-size: 12pt; font-weight: 600; color: #0F172A; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+          <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
             ${escapeXML(a.name || '-')}
           </td>
-          <td style="font-size: 12pt; font-weight: 700; color: #1D4ED8; text-align: center; padding: 6px; border-bottom: 1px solid #E2E8F0; background-color: #EFF6FF !important;">
+          <td style="font-size: 10pt; font-weight: 400; color: #000000; text-align: center; padding: 3px; border: 1px solid #000000; background-color: #FFFFFF !important;">
             ${a.quantity || 1}
           </td>
-          <td style="font-size: 11.5pt; font-weight: 500; color: #334155; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+          <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
             ${escapeXML(a.currentCustodianId?.fullName || a.custodianName || 'عهدة المشروع (المخزن)')}
           </td>
-          <td style="font-size: 11pt; color: #475569; padding: 6px 10px; border-bottom: 1px solid #E2E8F0; text-align: right;">
+          <td style="font-size: 10pt; font-weight: 400; color: #000000; padding: 3px 6px; border: 1px solid #000000; text-align: right;">
             ${escapeXML(a.notes || a.specifications?.['ملاحظات'] || '-')}
           </td>
         </tr>`;
@@ -182,21 +182,21 @@ export function generateColoredHTMLExcel(options: ExcelExportOptions): string {
 </head>
 <body dir="rtl">
 <table>
-  <tr style="height: 40px;">
-    <td colspan="3" style="font-size: 16pt; font-weight: 700; color: #0F172A; text-align: right; padding: 8px;">${escapeXML(companyName)}</td>
-    <td colspan="2" style="font-size: 16pt; font-weight: 700; color: #1E3A8A; text-align: left; padding: 8px;">${escapeXML(projectTitle)}</td>
+  <tr style="height: 25px;">
+    <td colspan="3" style="font-size: 11pt; font-weight: 700; color: #000000; text-align: right; padding: 3px 6px;">${escapeXML(companyName)}</td>
+    <td colspan="2" style="font-size: 11pt; font-weight: 700; color: #000000; text-align: left; padding: 3px 6px;">${escapeXML(projectTitle)}</td>
   </tr>
-  <tr style="height: 30px;">
-    <td colspan="3" style="font-size: 12.5pt; font-weight: 600; color: #475569; text-align: right; padding: 4px 8px;">${escapeXML(departmentName)}</td>
-    <td colspan="2" style="font-size: 12.5pt; font-weight: 600; color: #475569; text-align: left; padding: 4px 8px;">تاريخ الجرد: ${escapeXML(reportDate)}</td>
+  <tr style="height: 23px;">
+    <td colspan="3" style="font-size: 10pt; font-weight: 600; color: #000000; text-align: right; padding: 3px 6px;">${escapeXML(departmentName)}</td>
+    <td colspan="2" style="font-size: 10pt; font-weight: 600; color: #000000; text-align: left; padding: 3px 6px;">تاريخ الجرد: ${escapeXML(reportDate)}</td>
   </tr>
-  <tr style="height: 16px;"><td colspan="5"></td></tr>
-  <tr style="height: 38px; background-color: #1E293B !important;">
-    <th style="background-color: #1E293B !important; color: #FFFFFF !important; font-size: 12.5pt; font-weight: 700; text-align: center; width: 55px; border: 1px solid #0F172A; border-left: 3px solid #0F172A !important;">م</th>
-    <th style="background-color: #1E293B !important; color: #FFFFFF !important; font-size: 12.5pt; font-weight: 700; text-align: right; padding: 8px 12px; width: 320px; border: 1px solid #0F172A;">اسم الأصل</th>
-    <th style="background-color: #1E293B !important; color: #FFFFFF !important; font-size: 12.5pt; font-weight: 700; text-align: center; width: 95px; border: 1px solid #0F172A;">الرصيد</th>
-    <th style="background-color: #1E293B !important; color: #FFFFFF !important; font-size: 12.5pt; font-weight: 700; text-align: right; padding: 8px 12px; width: 260px; border: 1px solid #0F172A;">العهدة الحالية (المسؤول)</th>
-    <th style="background-color: #1E293B !important; color: #FFFFFF !important; font-size: 12.5pt; font-weight: 700; text-align: right; padding: 8px 12px; width: 300px; border: 1px solid #0F172A;">الملاحظات</th>
+  <tr style="height: 8px;"><td colspan="5"></td></tr>
+  <tr style="height: 26px; background-color: #FFFFFF !important;">
+    <th style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 700; text-align: center; width: 45px; border: 1px solid #000000;">م</th>
+    <th style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 700; text-align: center; padding: 3px 6px; width: 220px; border: 1px solid #000000;">اسم الأصل</th>
+    <th style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 700; text-align: center; width: 55px; border: 1px solid #000000;">الرصيد</th>
+    <th style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 700; text-align: center; padding: 3px 6px; width: 180px; border: 1px solid #000000;">العهدة الحالية (المسؤول)</th>
+    <th style="background-color: #FFFFFF !important; color: #000000 !important; font-size: 10pt; font-weight: 700; text-align: center; padding: 3px 6px; width: 200px; border: 1px solid #000000;">الملاحظات</th>
   </tr>
   ${rowsHTML}
   <tr style="height: 24px;"><td colspan="5"></td></tr>
