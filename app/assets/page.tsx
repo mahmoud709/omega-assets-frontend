@@ -11,6 +11,7 @@ import { Eye, Trash2, Plus, FileSpreadsheet, FileText, Printer, ArrowDownToLine,
 
 import * as XLSX from 'xlsx';
 import api from '@/app/lib/api';
+import { getActiveProjectFilter, saveActiveProjectFilter } from '@/app/lib/projectFilter';
 import { groupAssetsSmartly, SMART_CATEGORIES } from '@/app/lib/smartAssetGrouper';
 import { generateStyledExcelXML, generateNativeXLSXBlob, generateColoredHTMLExcel, generatePrintablePDFHTML, generateWordDocumentHTML } from '@/app/lib/excelExportGenerator';
 
@@ -33,6 +34,8 @@ function AssetsContent() {
     return searchParams.get('category') ? searchParams.get('category')!.split(',').filter(Boolean) : [];
   });
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(() => {
+    const activeProjectId = getActiveProjectFilter();
+    if (activeProjectId) return [activeProjectId];
     // Try to get from localStorage first, then fall back to URL params
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('selectedProjectIds');
@@ -143,6 +146,7 @@ function AssetsContent() {
     if (typeof window !== 'undefined') {
       localStorage.setItem('selectedProjectIds', JSON.stringify(selectedProjectIds));
     }
+    saveActiveProjectFilter(selectedProjectIds.length === 1 ? selectedProjectIds[0] : '');
   }, [selectedProjectIds]);
 
   useEffect(() => {
@@ -1622,7 +1626,7 @@ function AssetsContent() {
                 </button>
               </div>
               <div className="flex-1 overflow-auto p-6">
-                {/* Smart AI Grouping Banner & Control */}
+                {/* Rule-based smart grouping control */}
                 <div className="mb-6 bg-gradient-to-r from-purple-900 via-indigo-900 to-blue-950 text-white p-5 rounded-2xl border border-purple-800 shadow-md flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-2xl bg-purple-500/20 text-purple-300 border border-purple-400/30 flex items-center justify-center font-bold text-2xl">
@@ -1630,11 +1634,11 @@ function AssetsContent() {
                     </div>
                     <div>
                       <h4 className="font-black text-amber-300 text-lg flex items-center gap-2">
-                        التجميع الذكي بالأقسام (Smart AI Asset Grouping)
+                        التجميع الذكي بالأقسام (قواعد ثابتة)
                         <span className="text-xs bg-purple-500/40 text-purple-200 border border-purple-400/30 px-2 py-0.5 rounded-full font-bold">مفعّل</span>
                       </h4>
                       <p className="text-xs text-slate-300 font-semibold mt-0.5">
-                        يقوم الذكاء الاصطناعي برصد وتحليل أسماء الأصول ورصف العناصر المتشابهة (مثل: ميزان القامة + الحامل + القامة) تحت بعضها مباشرة.
+                        يطابق النظام أسماء الأصول مع قواعد تصنيف ثابتة، ثم يجمع الأصناف المتشابهة (مثل: الميزان والقامة والحامل) تحت القسم المناسب.
                       </p>
                     </div>
                   </div>

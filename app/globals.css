@@ -24,6 +24,12 @@ body {
   font-family: var(--font-cairo), Arial, Helvetica, sans-serif;
 }
 
+@media screen {
+  body {
+    zoom: 0.8;
+  }
+}
+
 /* Fix input colors to make sure text is readable, especially when disabled */
 input, select, textarea {
   color: #111827 !important; /* text-gray-900 */

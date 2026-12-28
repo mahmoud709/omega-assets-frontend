@@ -18,6 +18,7 @@ import {
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading } from '@/app/components';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { getActiveProjectFilter, saveActiveProjectFilter } from '@/app/lib/projectFilter';
 import {
   ArrowLeftRight,
   ArrowDownToLine,
@@ -37,7 +38,7 @@ import {
 export default function TransactionsPage() {
   const { user, isLoading: authLoading } = useProtectedRoute();
   const [activeTab, setActiveTab] = useState<string>('all');
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(() => getActiveProjectFilter());
   const [page, setPage] = useState<number>(1);
 
   const { data: transactionsData, isLoading: transLoading, refetch } = useTransactions(
@@ -126,6 +127,10 @@ export default function TransactionsPage() {
       if (action === 'transfer') setShowTransferModal(true);
     }
   }, []);
+
+  useEffect(() => {
+    saveActiveProjectFilter(selectedProjectId);
+  }, [selectedProjectId]);
 
   useEffect(() => {
     const asset = requestedAssetData?.asset;

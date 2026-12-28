@@ -112,7 +112,7 @@ export function getCanonicalItemName(name: string): string {
   if (/شاشة|شاشه|شاشات|monitor/.test(lower) && !/تليفزيون|تلفزيون|عرض/.test(lower)) {
     return 'شاشة كمبيوتر (Monitor)';
   }
-  if (/دسك\s*توب|ديسك\s*توب|داسك\s*توب|desktop|كمبيوتر|كومبيوتر|حاسب|حاسوب|كيسه|كيسة|كيس|workstation|ورstation|optiplex|prodesk|elitedesk|hp i\d|intel i\d|amd ryzen|shared dell/.test(lower) && !/طابعة|طابعه|سويتش|راوتر/.test(lower)) {
+  if (/دسك\s*توب|ديسك\s*توب|داسك\s*توب|desktop|\bpc\b|كمبيوتر|كومبيوتر|حاسب|حاسوب|كيسه|كيسة|كيس|workstation|ورstation|optiplex|prodesk|elitedesk|hp i\d|intel i\d|amd ryzen|shared dell/.test(lower) && !/طابعة|طابعه|سويتش|راوتر/.test(lower)) {
     return 'جهاز كمبيوتر ديسكتوب (Desktop PC)';
   }
 
@@ -188,7 +188,7 @@ export function getCanonicalItemName(name: string): string {
   if (/ادراج|أدراج/.test(normalized)) return 'وحدة أدراج';
   if (/مكتب|مكاتب/.test(lower) && !/كرس[يى]|دولاب/.test(lower)) return 'مكتب عمل / مكتب إداري (Desk)';
   if (/كرس[يى]|كراس[يى]/.test(lower)) return 'كرسي مكتب / جلوس';
-  if (/ترابيز|طاول/.test(lower)) return 'طاولة / ترابيزة';
+  if (/ترابيز|تربيزه|تربيزة|طاول/.test(lower)) return 'طاولة / ترابيزة';
   if (/انتريه|انتريهات|كنب|صوفة|صوفه/.test(lower)) return 'طقم انتريه / كنبة';
   if (/دولاب/.test(lower)) return 'دولاب حفظ ملفات';
 
@@ -299,7 +299,10 @@ export function buildMatrixReportData(
       return;
     }
 
-    const classification = classifyAsset(asset);
+    // Classify the exact canonical label that will be displayed in the report.
+    // This keeps a normalized item from appearing in multiple category sections.
+    const itemName = normalizeItemName(asset.name, shouldConsolidate);
+    const classification = classifyAsset({ ...asset, name: itemName });
     const catId = classification.category.id;
 
     if (!sectionMap.has(catId)) {
@@ -310,7 +313,6 @@ export function buildMatrixReportData(
     }
 
     const section = sectionMap.get(catId)!;
-    const itemName = normalizeItemName(asset.name, shouldConsolidate);
     const qty = Number(asset.quantity) || 1;
 
     if (!section.itemsMap.has(itemName)) {

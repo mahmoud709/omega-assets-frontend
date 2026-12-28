@@ -47,6 +47,10 @@ export default function EmployeeCustodyReport() {
     if (!reportRef.current) return;
     setIsGeneratingPdf(true);
 
+    // html2canvas misplaces text when the app-wide screen zoom is active.
+    const originalBodyZoom = document.body.style.zoom;
+    document.body.style.zoom = '1';
+
     // Convert oklch/lab computed color values to HSL (html2canvas doesn't support them)
     const toSafeColor = (v: string): string | null => {
       // oklch(L C H / A)
@@ -120,6 +124,7 @@ export default function EmployeeCustodyReport() {
           htmlEl.removeAttribute('style');
         }
       });
+      document.body.style.zoom = originalBodyZoom;
       setIsGeneratingPdf(false);
     }
   };
@@ -186,17 +191,17 @@ export default function EmployeeCustodyReport() {
             </div>
 
             {/* Employee Details */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 bg-slate-50/80 border border-slate-200/80 p-5 print:p-4 rounded-2xl mb-6 print:mb-5 text-right" dir="rtl">
-              <div className="flex flex-col gap-1">
+            <div className="grid grid-cols-12 gap-x-3 gap-y-3 bg-white border border-slate-200 p-4 print:p-3 rounded-2xl mb-6 print:mb-5 text-right shadow-sm" dir="rtl">
+              <div className="col-span-3 flex flex-col gap-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-slate-500">
                   <User className="w-4 h-4 text-slate-400" />
                   <span className="text-xs font-semibold text-slate-600">اسم الموظف</span>
                 </div>
-                <span className="text-base font-bold text-slate-900">{employee.name}</span>
+                <span className="text-xs font-bold text-slate-900 whitespace-nowrap">{employee.name}</span>
               </div>
 
               {employee.employeeCode && (
-                <div className="flex flex-col gap-1">
+                <div className="col-span-2 flex flex-col gap-1 min-w-0">
                   <div className="flex items-center gap-1.5 text-slate-500">
                     <Hash className="w-4 h-4 text-slate-400" />
                     <span className="text-xs font-semibold text-slate-600">كود الموظف</span>
@@ -205,7 +210,7 @@ export default function EmployeeCustodyReport() {
                 </div>
               )}
               
-              <div className="flex flex-col gap-1">
+              <div className="col-span-3 flex flex-col gap-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-slate-500">
                   <Briefcase className="w-4 h-4 text-slate-400" />
                   <span className="text-xs font-semibold text-slate-600">القسم / الوظيفة</span>
@@ -213,20 +218,20 @@ export default function EmployeeCustodyReport() {
                 <span className="text-base font-bold text-slate-800">{employee.department || 'غير متوفر'}</span>
               </div>
               
-              <div className="flex flex-col gap-1 md:col-span-2 min-w-0">
+              <div className={`${employee.employeeCode ? 'col-span-4' : 'col-span-6'} -translate-x-5 flex flex-col gap-1 min-w-0`}>
                 <div className="flex items-center gap-1.5 text-slate-500">
                   <Calendar className="w-4 h-4 text-slate-400" />
                   <span className="text-xs font-semibold text-slate-600">المشاريع التابع لها</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5 mt-0.5">
+                <div className="flex flex-col items-start gap-1 mt-0.5">
                   {employee.projectIds && employee.projectIds.length > 0 ? (
                     employee.projectIds.map((proj: any) => (
-                      <span key={proj._id || proj} className="text-xs font-bold text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200/80 whitespace-nowrap">
+                      <span key={proj._id || proj} className="block w-full min-w-0 whitespace-normal break-words text-right text-[11px] leading-4 font-bold text-slate-800">
                         {proj.name || proj}
                       </span>
                     ))
                   ) : (
-                    <span className="text-base font-bold text-blue-700 whitespace-nowrap">{employee.projectId?.name || 'غير متوفر'}</span>
+                    <span className="block w-full min-w-0 whitespace-normal break-words text-right text-[11px] leading-4 font-bold text-slate-800">{employee.projectId?.name || 'غير متوفر'}</span>
                   )}
                 </div>
               </div>

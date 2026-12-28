@@ -7,12 +7,13 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Layers, ArrowLeft, FileSpreadsheet, Sparkles } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { getActiveProjectFilter, saveActiveProjectFilter } from '@/app/lib/projectFilter';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#ef4444', '#14b8a6', '#f43f5e'];
 
 export default function ReportsPage() {
   const { user, isLoading: authLoading } = useRequireRole(['admin']);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [selectedProjectId, setSelectedProjectId] = useState(() => getActiveProjectFilter());
 
   const { data: projectsData } = useProjects(1, 100);
   // Fetch up to 5000 assets to compute analytics safely on frontend
@@ -98,7 +99,10 @@ export default function ReportsPage() {
               </label>
               <select
                 value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedProjectId(e.target.value);
+                  saveActiveProjectFilter(e.target.value);
+                }}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 text-slate-900 font-bold rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm disabled:opacity-100"
                 disabled={projects.length === 1 && !!user?.siteId}
               >

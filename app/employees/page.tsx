@@ -7,6 +7,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { Plus, Users, Trash2, Pencil, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { getActiveProjectFilter, saveActiveProjectFilter } from '@/app/lib/projectFilter';
 
 function EmployeesContent() {
   const { user, isLoading: authLoading } = useProtectedRoute();
@@ -14,12 +15,16 @@ function EmployeesContent() {
   const router = useRouter();
   const [showAddForm, setShowAddForm] = useState(false);
   const [projectId, setProjectId] = useState('');
-  const [filterProjectId, setFilterProjectId] = useState(searchParams.get('project') || '');
+  const [filterProjectId, setFilterProjectId] = useState(searchParams.get('project') || getActiveProjectFilter());
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [page, setPage] = useState(parseInt(searchParams.get('page') || '1'));
   const [employeesList, setEmployeesList] = useState<any[]>([{ name: '', employeeCode: '', department: '', isOffice: false, members: [], memberSearch: '' }]);
 
   // Sync state changes to URL search parameters
+  useEffect(() => {
+    saveActiveProjectFilter(filterProjectId);
+  }, [filterProjectId]);
+
   useEffect(() => {
     const params = new URLSearchParams();
     if (page > 1) params.set('page', String(page));
@@ -42,7 +47,7 @@ function EmployeesContent() {
 
     if (page !== pageVal) setPage(pageVal);
     if (search !== searchVal) setSearch(searchVal);
-    if (filterProjectId !== projectVal) setFilterProjectId(projectVal);
+    if (searchParams.has('project') && filterProjectId !== projectVal) setFilterProjectId(projectVal);
   }, [searchParams]);
 
   const { data: projectsData } = useProjects(1, 100);

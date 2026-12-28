@@ -5,24 +5,21 @@ import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory,
 import { Card, CardHeader, CardTitle, CardBody, Button, Table, TableHead, TableBody, TableRow, TableCell, Loading, Error } from '@/app/components';
 import { Plus, Trash2, Edit, ArrowRight } from 'lucide-react';
 import { useState, useMemo, useEffect } from 'react';
+import { getActiveProjectFilter, saveActiveProjectFilter } from '@/app/lib/projectFilter';
 
 function CategoriesContent() {
   const { user, isLoading: authLoading } = useProtectedRoute();
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(() => {
+    const activeProjectId = getActiveProjectFilter();
+    if (activeProjectId) return activeProjectId;
+    if (typeof window !== 'undefined') return localStorage.getItem('selectedProjectIdForCategories') || '';
+    return '';
+  });
   const [openProjectFilter, setOpenProjectFilter] = useState(false);
-
-  // Load selected project from localStorage on mount
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('selectedProjectIdForCategories');
-      if (stored) {
-        setSelectedProjectId(stored);
-      }
-    }
-  }, []);
 
   // Save selected project to localStorage when it changes
   useEffect(() => {
+    saveActiveProjectFilter(selectedProjectId);
     if (typeof window !== 'undefined') {
       localStorage.setItem('selectedProjectIdForCategories', selectedProjectId);
     }

@@ -57,7 +57,7 @@ export default function EditAsset() {
         purchaseDate: a.purchaseDate ? new Date(a.purchaseDate).toISOString().split('T')[0] : '',
         purchaseCost: a.purchaseCost || '',
         vendor: a.vendor || '',
-        notes: a.notes || '',
+        notes: a.notes || a.specifications?.['ملاحظات'] || '',
         custodianName: a.custodianName || '',
         image: a.image || '',
         specifications: a.specifications || {},

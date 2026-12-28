@@ -34,6 +34,7 @@ import {
   generateMatrixPrintablePDFHTML, 
   SignatoryItem 
 } from '@/app/lib/matrixExportGenerator';
+import { getActiveProjectFilter, saveActiveProjectFilter } from '@/app/lib/projectFilter';
 
 export default function CrossProjectMatrixReportPage() {
 
@@ -52,7 +53,14 @@ export default function CrossProjectMatrixReportPage() {
     }
   }, [selectedCategoryFilter]);
 
-  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(() => {
+    const activeProjectId = getActiveProjectFilter();
+    return activeProjectId ? [activeProjectId] : [];
+  });
+
+  useEffect(() => {
+    saveActiveProjectFilter(selectedProjectIds.length === 1 ? selectedProjectIds[0] : '');
+  }, [selectedProjectIds]);
   const [consolidateItems, setConsolidateItems] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
   const [includeSignatures, setIncludeSignatures] = useState<boolean>(() => {
